@@ -1,0 +1,891 @@
+{
+  "cars": {
+    "box": {
+      "url": "/models/cars/box.glb",
+      "width": 0.715,
+      "height": 0.715,
+      "depth": 0.715,
+      "min_y": 0.0
+    },
+    "cone-flat": {
+      "url": "/models/cars/cone-flat.glb",
+      "width": 0.4762,
+      "height": 0.281,
+      "depth": 0.4762,
+      "min_y": 0.0
+    },
+    "cone": {
+      "url": "/models/cars/cone.glb",
+      "width": 0.4762,
+      "height": 0.5952,
+      "depth": 0.4762,
+      "min_y": 0.0
+    },
+    "delivery": {
+      "url": "/models/cars/delivery.glb",
+      "width": 1.5,
+      "height": 1.65,
+      "depth": 3.25,
+      "min_y": -0.0
+    },
+    "hatchback-sports": {
+      "url": "/models/cars/hatchback-sports.glb",
+      "width": 1.3,
+      "height": 1.1,
+      "depth": 2.85,
+      "min_y": -0.0
+    },
+    "kart-oobi": {
+      "url": "/models/cars/kart-oobi.glb",
+      "width": 0.9743,
+      "height": 1.3291,
+      "depth": 1.4278,
+      "min_y": -0.0
+    },
+    "kart-ooli": {
+      "url": "/models/cars/kart-ooli.glb",
+      "width": 0.9743,
+      "height": 1.3291,
+      "depth": 1.4278,
+      "min_y": -0.0
+    },
+    "kart-oopi": {
+      "url": "/models/cars/kart-oopi.glb",
+      "width": 0.9743,
+      "height": 1.3291,
+      "depth": 1.4278,
+      "min_y": -0.0
+    },
+    "suv": {
+      "url": "/models/cars/suv.glb",
+      "width": 1.5,
+      "height": 1.3,
+      "depth": 2.7,
+      "min_y": -0.0
+    },
+    "van": {
+      "url": "/models/cars/van.glb",
+      "width": 1.5,
+      "height": 1.35,
+      "depth": 2.75,
+      "min_y": -0.0
+    }
+  },
+  "characters": {
+    "character-a": {
+      "url": "/models/characters/character-a.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-b": {
+      "url": "/models/characters/character-b.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-c": {
+      "url": "/models/characters/character-c.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-d": {
+      "url": "/models/characters/character-d.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-e": {
+      "url": "/models/characters/character-e.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-f": {
+      "url": "/models/characters/character-f.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-g": {
+      "url": "/models/characters/character-g.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-h": {
+      "url": "/models/characters/character-h.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-i": {
+      "url": "/models/characters/character-i.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-j": {
+      "url": "/models/characters/character-j.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-k": {
+      "url": "/models/characters/character-k.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-l": {
+      "url": "/models/characters/character-l.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-m": {
+      "url": "/models/characters/character-m.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-n": {
+      "url": "/models/characters/character-n.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-o": {
+      "url": "/models/characters/character-o.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-p": {
+      "url": "/models/characters/character-p.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-q": {
+      "url": "/models/characters/character-q.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    },
+    "character-r": {
+      "url": "/models/characters/character-r.glb",
+      "width": 1.6,
+      "height": 2.7,
+      "depth": 0.8,
+      "min_y": 0.0
+    }
+  },
+  "commercial": {
+    "building-a": {
+      "url": "/models/commercial/building-a.glb",
+      "width": 0.8836,
+      "height": 1.293,
+      "depth": 0.94,
+      "min_y": 0.0
+    },
+    "building-b": {
+      "url": "/models/commercial/building-b.glb",
+      "width": 0.97,
+      "height": 1.293,
+      "depth": 0.94,
+      "min_y": 0.0
+    },
+    "building-c": {
+      "url": "/models/commercial/building-c.glb",
+      "width": 0.8836,
+      "height": 0.893,
+      "depth": 1.09,
+      "min_y": 0.0
+    },
+    "building-d": {
+      "url": "/models/commercial/building-d.glb",
+      "width": 0.84,
+      "height": 1.293,
+      "depth": 0.9,
+      "min_y": 0.0
+    },
+    "building-f": {
+      "url": "/models/commercial/building-f.glb",
+      "width": 0.84,
+      "height": 1.693,
+      "depth": 1.03,
+      "min_y": 0.0
+    },
+    "building-g": {
+      "url": "/models/commercial/building-g.glb",
+      "width": 0.97,
+      "height": 1.693,
+      "depth": 0.922,
+      "min_y": 0.0
+    },
+    "building-h": {
+      "url": "/models/commercial/building-h.glb",
+      "width": 0.8836,
+      "height": 1.293,
+      "depth": 1.0079,
+      "min_y": 0.0
+    },
+    "building-j": {
+      "url": "/models/commercial/building-j.glb",
+      "width": 2.0836,
+      "height": 1.693,
+      "depth": 1.34,
+      "min_y": 0.0
+    },
+    "building-k": {
+      "url": "/models/commercial/building-k.glb",
+      "width": 2.0836,
+      "height": 1.47,
+      "depth": 0.942,
+      "min_y": 0.0
+    },
+    "building-l": {
+      "url": "/models/commercial/building-l.glb",
+      "width": 1.37,
+      "height": 2.27,
+      "depth": 1.402,
+      "min_y": 0.0
+    },
+    "building-m": {
+      "url": "/models/commercial/building-m.glb",
+      "width": 1.24,
+      "height": 3.15,
+      "depth": 1.242,
+      "min_y": 0.0
+    },
+    "building-n": {
+      "url": "/models/commercial/building-n.glb",
+      "width": 2.32,
+      "height": 2.48,
+      "depth": 1.82,
+      "min_y": 0.0
+    },
+    "building-skyscraper-b": {
+      "url": "/models/commercial/building-skyscraper-b.glb",
+      "width": 1.36,
+      "height": 4.48,
+      "depth": 1.36,
+      "min_y": 0.0
+    },
+    "detail-awning-wide": {
+      "url": "/models/commercial/detail-awning-wide.glb",
+      "width": 0.8,
+      "height": 0.4,
+      "depth": 0.1479,
+      "min_y": -0.0
+    },
+    "detail-overhang-wide": {
+      "url": "/models/commercial/detail-overhang-wide.glb",
+      "width": 1.0,
+      "height": 0.4,
+      "depth": 0.2,
+      "min_y": -0.0
+    },
+    "detail-parasol-a": {
+      "url": "/models/commercial/detail-parasol-a.glb",
+      "width": 0.3464,
+      "height": 0.45,
+      "depth": 0.4,
+      "min_y": 0.0
+    },
+    "detail-parasol-b": {
+      "url": "/models/commercial/detail-parasol-b.glb",
+      "width": 0.3464,
+      "height": 0.45,
+      "depth": 0.4,
+      "min_y": 0.0
+    }
+  },
+  "industrial": {
+    "building-a": {
+      "url": "/models/industrial/building-a.glb",
+      "width": 2.0836,
+      "height": 1.47,
+      "depth": 1.242,
+      "min_y": 0.0
+    },
+    "building-b": {
+      "url": "/models/industrial/building-b.glb",
+      "width": 2.0836,
+      "height": 1.47,
+      "depth": 1.262,
+      "min_y": -0.0
+    },
+    "building-c": {
+      "url": "/models/industrial/building-c.glb",
+      "width": 1.8759,
+      "height": 1.25,
+      "depth": 2.108,
+      "min_y": -0.0
+    },
+    "building-d": {
+      "url": "/models/industrial/building-d.glb",
+      "width": 0.8836,
+      "height": 1.4146,
+      "depth": 1.42,
+      "min_y": -0.0
+    },
+    "building-e": {
+      "url": "/models/industrial/building-e.glb",
+      "width": 1.6836,
+      "height": 1.65,
+      "depth": 1.29,
+      "min_y": 0.0
+    },
+    "building-f": {
+      "url": "/models/industrial/building-f.glb",
+      "width": 1.79,
+      "height": 1.925,
+      "depth": 1.28,
+      "min_y": -0.0
+    },
+    "building-g": {
+      "url": "/models/industrial/building-g.glb",
+      "width": 1.6781,
+      "height": 1.28,
+      "depth": 1.2836,
+      "min_y": -0.0
+    },
+    "building-h": {
+      "url": "/models/industrial/building-h.glb",
+      "width": 1.3217,
+      "height": 0.7335,
+      "depth": 1.31,
+      "min_y": -0.0
+    },
+    "chimney-small": {
+      "url": "/models/industrial/chimney-small.glb",
+      "width": 0.3,
+      "height": 0.75,
+      "depth": 0.3,
+      "min_y": 0.0
+    },
+    "detail-tank-large": {
+      "url": "/models/industrial/detail-tank-large.glb",
+      "width": 1.5084,
+      "height": 0.9616,
+      "depth": 1.6484,
+      "min_y": -0.0
+    },
+    "detail-tank": {
+      "url": "/models/industrial/detail-tank.glb",
+      "width": 0.848,
+      "height": 0.4153,
+      "depth": 0.5153,
+      "min_y": -0.0
+    },
+    "solar-panel-flat": {
+      "url": "/models/industrial/solar-panel-flat.glb",
+      "width": 0.4182,
+      "height": 0.0615,
+      "depth": 0.7134,
+      "min_y": 0.0
+    },
+    "solar-panel-landscape-group": {
+      "url": "/models/industrial/solar-panel-landscape-group.glb",
+      "width": 1.5134,
+      "height": 0.2624,
+      "depth": 0.8951,
+      "min_y": -0.0
+    },
+    "solar-panel-landscape": {
+      "url": "/models/industrial/solar-panel-landscape.glb",
+      "width": 0.7134,
+      "height": 0.2624,
+      "depth": 0.3951,
+      "min_y": -0.0
+    },
+    "water-tower": {
+      "url": "/models/industrial/water-tower.glb",
+      "width": 0.8522,
+      "height": 2.1417,
+      "depth": 0.8318,
+      "min_y": -0.0
+    }
+  },
+  "nature": {
+    "flower_purpleA": {
+      "url": "/models/nature/flower_purpleA.glb",
+      "width": 0.1591,
+      "height": 0.2425,
+      "depth": 0.1811,
+      "min_y": -0.05
+    },
+    "flower_redA": {
+      "url": "/models/nature/flower_redA.glb",
+      "width": 0.1591,
+      "height": 0.2925,
+      "depth": 0.1811,
+      "min_y": -0.05
+    },
+    "flower_yellowA": {
+      "url": "/models/nature/flower_yellowA.glb",
+      "width": 0.1591,
+      "height": 0.1925,
+      "depth": 0.1811,
+      "min_y": -0.05
+    },
+    "plant_bush": {
+      "url": "/models/nature/plant_bush.glb",
+      "width": 0.396,
+      "height": 0.2444,
+      "depth": 0.396,
+      "min_y": -0.05
+    },
+    "plant_bushDetailed": {
+      "url": "/models/nature/plant_bushDetailed.glb",
+      "width": 0.6025,
+      "height": 0.3604,
+      "depth": 0.6025,
+      "min_y": -0.05
+    },
+    "plant_bushLarge": {
+      "url": "/models/nature/plant_bushLarge.glb",
+      "width": 0.3743,
+      "height": 0.2429,
+      "depth": 0.3357,
+      "min_y": -0.05
+    },
+    "plant_bushSmall": {
+      "url": "/models/nature/plant_bushSmall.glb",
+      "width": 0.383,
+      "height": 0.2073,
+      "depth": 0.3363,
+      "min_y": -0.05
+    },
+    "rock_largeA": {
+      "url": "/models/nature/rock_largeA.glb",
+      "width": 0.7849,
+      "height": 0.2598,
+      "depth": 1.0155,
+      "min_y": -0.05
+    },
+    "rock_smallA": {
+      "url": "/models/nature/rock_smallA.glb",
+      "width": 0.3608,
+      "height": 0.1912,
+      "depth": 0.3608,
+      "min_y": -0.05
+    },
+    "rock_smallB": {
+      "url": "/models/nature/rock_smallB.glb",
+      "width": 0.3608,
+      "height": 0.1768,
+      "depth": 0.3608,
+      "min_y": -0.05
+    },
+    "tree_default": {
+      "url": "/models/nature/tree_default.glb",
+      "width": 0.755,
+      "height": 1.7079,
+      "depth": 0.6538,
+      "min_y": -0.05
+    },
+    "tree_detailed": {
+      "url": "/models/nature/tree_detailed.glb",
+      "width": 0.8471,
+      "height": 1.3324,
+      "depth": 0.7616,
+      "min_y": -0.05
+    },
+    "tree_oak": {
+      "url": "/models/nature/tree_oak.glb",
+      "width": 0.6406,
+      "height": 1.2262,
+      "depth": 0.7396,
+      "min_y": -0.05
+    },
+    "tree_pineRoundA": {
+      "url": "/models/nature/tree_pineRoundA.glb",
+      "width": 0.617,
+      "height": 1.3664,
+      "depth": 0.7125,
+      "min_y": -0.05
+    },
+    "tree_pineTallA": {
+      "url": "/models/nature/tree_pineTallA.glb",
+      "width": 0.3863,
+      "height": 1.5296,
+      "depth": 0.392,
+      "min_y": -0.05
+    },
+    "tree_simple": {
+      "url": "/models/nature/tree_simple.glb",
+      "width": 0.3546,
+      "height": 1.5194,
+      "depth": 0.4095,
+      "min_y": -0.05
+    },
+    "tree_small": {
+      "url": "/models/nature/tree_small.glb",
+      "width": 0.3546,
+      "height": 1.11,
+      "depth": 0.4095,
+      "min_y": -0.05
+    }
+  },
+  "roads": {
+    "construction-barrier": {
+      "url": "/models/roads/construction-barrier.glb",
+      "width": 0.1355,
+      "height": 0.13,
+      "depth": 0.225,
+      "min_y": 0.0
+    },
+    "construction-cone": {
+      "url": "/models/roads/construction-cone.glb",
+      "width": 0.075,
+      "height": 0.0938,
+      "depth": 0.075,
+      "min_y": 0.0
+    },
+    "construction-fence": {
+      "url": "/models/roads/construction-fence.glb",
+      "width": 0.075,
+      "height": 0.1787,
+      "depth": 0.375,
+      "min_y": 0.0
+    },
+    "light-curved-double": {
+      "url": "/models/roads/light-curved-double.glb",
+      "width": 0.05,
+      "height": 0.675,
+      "depth": 0.4,
+      "min_y": 0.0
+    },
+    "light-curved": {
+      "url": "/models/roads/light-curved.glb",
+      "width": 0.05,
+      "height": 0.675,
+      "depth": 0.225,
+      "min_y": 0.0
+    },
+    "light-square-double": {
+      "url": "/models/roads/light-square-double.glb",
+      "width": 0.05,
+      "height": 0.6,
+      "depth": 0.425,
+      "min_y": 0.0
+    },
+    "light-square": {
+      "url": "/models/roads/light-square.glb",
+      "width": 0.05,
+      "height": 0.6,
+      "depth": 0.2375,
+      "min_y": 0.0
+    },
+    "road-bend": {
+      "url": "/models/roads/road-bend.glb",
+      "width": 1.0,
+      "height": 0.02,
+      "depth": 1.0,
+      "min_y": 0.0
+    },
+    "road-crossing": {
+      "url": "/models/roads/road-crossing.glb",
+      "width": 1.0,
+      "height": 0.02,
+      "depth": 1.0,
+      "min_y": 0.0
+    },
+    "road-crossroad-line": {
+      "url": "/models/roads/road-crossroad-line.glb",
+      "width": 1.0,
+      "height": 0.02,
+      "depth": 1.0,
+      "min_y": 0.0
+    },
+    "road-crossroad-path": {
+      "url": "/models/roads/road-crossroad-path.glb",
+      "width": 1.0,
+      "height": 0.02,
+      "depth": 1.0,
+      "min_y": 0.0
+    },
+    "road-crossroad": {
+      "url": "/models/roads/road-crossroad.glb",
+      "width": 1.0,
+      "height": 0.02,
+      "depth": 1.0,
+      "min_y": 0.0
+    },
+    "road-curve": {
+      "url": "/models/roads/road-curve.glb",
+      "width": 2.0,
+      "height": 0.02,
+      "depth": 2.0,
+      "min_y": 0.0
+    },
+    "road-end-round": {
+      "url": "/models/roads/road-end-round.glb",
+      "width": 1.0,
+      "height": 0.02,
+      "depth": 1.0,
+      "min_y": -0.0
+    },
+    "road-end": {
+      "url": "/models/roads/road-end.glb",
+      "width": 1.0,
+      "height": 0.02,
+      "depth": 1.0,
+      "min_y": 0.0
+    },
+    "road-intersection-line": {
+      "url": "/models/roads/road-intersection-line.glb",
+      "width": 1.0,
+      "height": 0.02,
+      "depth": 1.0,
+      "min_y": 0.0
+    },
+    "road-intersection-path": {
+      "url": "/models/roads/road-intersection-path.glb",
+      "width": 1.0,
+      "height": 0.02,
+      "depth": 1.0,
+      "min_y": 0.0
+    },
+    "road-intersection": {
+      "url": "/models/roads/road-intersection.glb",
+      "width": 1.0,
+      "height": 0.02,
+      "depth": 1.0,
+      "min_y": 0.0
+    },
+    "road-sign-stop": {
+      "url": "/models/roads/road-sign-stop.glb",
+      "width": 0.0775,
+      "height": 0.4941,
+      "depth": 0.1382,
+      "min_y": 0.0
+    },
+    "road-split": {
+      "url": "/models/roads/road-split.glb",
+      "width": 1.0,
+      "height": 0.02,
+      "depth": 2.0,
+      "min_y": 0.0
+    },
+    "road-square": {
+      "url": "/models/roads/road-square.glb",
+      "width": 1.0,
+      "height": 0.02,
+      "depth": 1.0,
+      "min_y": 0.0
+    },
+    "road-straight-half": {
+      "url": "/models/roads/road-straight-half.glb",
+      "width": 0.5,
+      "height": 0.02,
+      "depth": 1.0,
+      "min_y": 0.0
+    },
+    "road-straight": {
+      "url": "/models/roads/road-straight.glb",
+      "width": 1.0,
+      "height": 0.02,
+      "depth": 1.0,
+      "min_y": 0.0
+    },
+    "traffic-light": {
+      "url": "/models/roads/traffic-light.glb",
+      "width": 0.1176,
+      "height": 0.515,
+      "depth": 0.09,
+      "min_y": 0.0
+    }
+  },
+  "suburban": {
+    "building-type-a": {
+      "url": "/models/suburban/building-type-a.glb",
+      "width": 1.3,
+      "height": 0.8335,
+      "depth": 1.0281,
+      "min_y": 0.0
+    },
+    "building-type-b": {
+      "url": "/models/suburban/building-type-b.glb",
+      "width": 1.828,
+      "height": 1.1375,
+      "depth": 1.14,
+      "min_y": 0.0
+    },
+    "building-type-c": {
+      "url": "/models/suburban/building-type-c.glb",
+      "width": 1.2864,
+      "height": 1.0335,
+      "depth": 1.0281,
+      "min_y": 0.0
+    },
+    "building-type-d": {
+      "url": "/models/suburban/building-type-d.glb",
+      "width": 1.7564,
+      "height": 1.2375,
+      "depth": 1.028,
+      "min_y": 0.0
+    },
+    "building-type-e": {
+      "url": "/models/suburban/building-type-e.glb",
+      "width": 1.3,
+      "height": 1.1375,
+      "depth": 1.028,
+      "min_y": 0.0
+    },
+    "building-type-f": {
+      "url": "/models/suburban/building-type-f.glb",
+      "width": 1.428,
+      "height": 1.1375,
+      "depth": 1.4059,
+      "min_y": 0.0
+    },
+    "building-type-g": {
+      "url": "/models/suburban/building-type-g.glb",
+      "width": 1.45,
+      "height": 0.7682,
+      "depth": 1.178,
+      "min_y": 0.0
+    },
+    "building-type-h": {
+      "url": "/models/suburban/building-type-h.glb",
+      "width": 1.3,
+      "height": 0.7375,
+      "depth": 0.916,
+      "min_y": 0.0
+    },
+    "building-type-k": {
+      "url": "/models/suburban/building-type-k.glb",
+      "width": 0.9209,
+      "height": 1.1496,
+      "depth": 1.02,
+      "min_y": 0.0
+    },
+    "building-type-m": {
+      "url": "/models/suburban/building-type-m.glb",
+      "width": 1.428,
+      "height": 0.7375,
+      "depth": 1.428,
+      "min_y": 0.0
+    },
+    "building-type-o": {
+      "url": "/models/suburban/building-type-o.glb",
+      "width": 1.27,
+      "height": 1.1375,
+      "depth": 1.028,
+      "min_y": 0.0
+    },
+    "building-type-q": {
+      "url": "/models/suburban/building-type-q.glb",
+      "width": 1.24,
+      "height": 0.918,
+      "depth": 0.8856,
+      "min_y": -0.0
+    },
+    "driveway-short": {
+      "url": "/models/suburban/driveway-short.glb",
+      "width": 0.36,
+      "height": 0.01,
+      "depth": 0.2,
+      "min_y": 0.0
+    },
+    "fence-1x2": {
+      "url": "/models/suburban/fence-1x2.glb",
+      "width": 0.875,
+      "height": 0.27,
+      "depth": 0.4375,
+      "min_y": -0.0
+    },
+    "fence-1x3": {
+      "url": "/models/suburban/fence-1x3.glb",
+      "width": 1.275,
+      "height": 0.27,
+      "depth": 0.4375,
+      "min_y": -0.0
+    },
+    "fence-low": {
+      "url": "/models/suburban/fence-low.glb",
+      "width": 1.275,
+      "height": 0.17,
+      "depth": 0.8375,
+      "min_y": 0.0
+    },
+    "fence": {
+      "url": "/models/suburban/fence.glb",
+      "width": 0.475,
+      "height": 0.27,
+      "depth": 0.075,
+      "min_y": 0.0
+    },
+    "path-long": {
+      "url": "/models/suburban/path-long.glb",
+      "width": 0.2,
+      "height": 0.01,
+      "depth": 0.4,
+      "min_y": 0.0
+    },
+    "path-short": {
+      "url": "/models/suburban/path-short.glb",
+      "width": 0.2,
+      "height": 0.01,
+      "depth": 0.2,
+      "min_y": 0.0
+    },
+    "path-stones-long": {
+      "url": "/models/suburban/path-stones-long.glb",
+      "width": 0.14,
+      "height": 0.01,
+      "depth": 0.4,
+      "min_y": 0.0
+    },
+    "path-stones-short": {
+      "url": "/models/suburban/path-stones-short.glb",
+      "width": 0.14,
+      "height": 0.01,
+      "depth": 0.2,
+      "min_y": 0.0
+    },
+    "planter": {
+      "url": "/models/suburban/planter.glb",
+      "width": 0.4,
+      "height": 0.1771,
+      "depth": 0.3,
+      "min_y": 0.0
+    },
+    "tree-large": {
+      "url": "/models/suburban/tree-large.glb",
+      "width": 0.2104,
+      "height": 0.767,
+      "depth": 0.243,
+      "min_y": 0.0
+    },
+    "tree-small": {
+      "url": "/models/suburban/tree-small.glb",
+      "width": 0.2104,
+      "height": 0.567,
+      "depth": 0.243,
+      "min_y": 0.0
+    }
+  }
+}
