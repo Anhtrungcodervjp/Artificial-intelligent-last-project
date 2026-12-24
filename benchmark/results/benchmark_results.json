@@ -1,0 +1,349 @@
+{
+  "total_algorithms": 18,
+  "groups": 6,
+  "algorithms_per_group": 3,
+  "search_route": {
+    "start": [
+      11,
+      3
+    ],
+    "goal": [
+      5,
+      8
+    ]
+  },
+  "search_comparison": [
+    {
+      "algo": "BFS",
+      "found": true,
+      "path_length": 12,
+      "total_cost": 19,
+      "battery_used": 15.0,
+      "nodes_expanded": 61,
+      "max_frontier": 11,
+      "time_ms": 0.11
+    },
+    {
+      "algo": "DFS",
+      "found": true,
+      "path_length": 64,
+      "total_cost": 77,
+      "battery_used": 70.0,
+      "nodes_expanded": 74,
+      "max_frontier": 24,
+      "time_ms": 0.131
+    },
+    {
+      "algo": "UCS",
+      "found": true,
+      "path_length": 12,
+      "total_cost": 11,
+      "battery_used": 11.0,
+      "nodes_expanded": 65,
+      "max_frontier": 14,
+      "time_ms": 0.139
+    },
+    {
+      "algo": "Greedy",
+      "found": true,
+      "path_length": 12,
+      "total_cost": 19,
+      "battery_used": 15.0,
+      "nodes_expanded": 12,
+      "max_frontier": 11,
+      "time_ms": 0.032
+    },
+    {
+      "algo": "A*",
+      "found": true,
+      "path_length": 12,
+      "total_cost": 11,
+      "battery_used": 11.0,
+      "nodes_expanded": 22,
+      "max_frontier": 9,
+      "time_ms": 0.07
+    },
+    {
+      "algo": "RBFS",
+      "found": true,
+      "path_length": 12,
+      "total_cost": 11,
+      "battery_used": 11.0,
+      "nodes_expanded": 16,
+      "max_frontier": 12,
+      "time_ms": 0.07
+    }
+  ],
+  "scenarios": {
+    "scenario_1": {
+      "name": "Kịch bản 1: Bình thường",
+      "csp": {
+        "ac3": {
+          "valid": true,
+          "steps": 30,
+          "nodes_visited": 6,
+          "time_ms": 4.594,
+          "assignments": {
+            "ORD-03": "R1",
+            "ORD-04": "R2",
+            "ORD-02": "R3",
+            "ORD-05": "R1",
+            "ORD-06": "R2",
+            "ORD-01": "R3"
+          }
+        },
+        "bt_fc": {
+          "valid": true,
+          "steps": 6,
+          "nodes_visited": 6,
+          "time_ms": 1.497,
+          "assignments": {
+            "ORD-03": "R1",
+            "ORD-04": "R2",
+            "ORD-02": "R3",
+            "ORD-05": "R2",
+            "ORD-06": "R3",
+            "ORD-01": "R1"
+          }
+        },
+        "min_conflicts": {
+          "valid": true,
+          "steps": 5,
+          "nodes_visited": 12,
+          "time_ms": 1.191,
+          "assignments": {
+            "ORD-01": "R1",
+            "ORD-02": "R2",
+            "ORD-03": "R1",
+            "ORD-04": "R3",
+            "ORD-05": "R2",
+            "ORD-06": "R3"
+          }
+        }
+      },
+      "local_search": {
+        "hc": {
+          "initial_cost": 39,
+          "optimized_cost": 27,
+          "saved_percent": 30.77,
+          "iterations": 1,
+          "time_ms": 0.734
+        },
+        "beam": {
+          "initial_cost": 39,
+          "optimized_cost": 27,
+          "saved_percent": 30.77,
+          "iterations": 80,
+          "time_ms": 2.842
+        },
+        "sa": {
+          "initial_cost": 39,
+          "optimized_cost": 27,
+          "saved_percent": 30.77,
+          "iterations": 136,
+          "time_ms": 1.363
+        }
+      }
+    },
+    "scenario_2": {
+      "name": "Kịch bản 2: Pin yếu + Nhiều đơn",
+      "csp": {
+        "ac3": {
+          "valid": true,
+          "steps": 56,
+          "nodes_visited": 10,
+          "time_ms": 3.518,
+          "assignments": {
+            "ORD-13": "R1",
+            "ORD-18": "R2",
+            "ORD-14": "R3",
+            "ORD-15": "R1",
+            "ORD-17": "R2",
+            "ORD-11": "R3",
+            "ORD-12": "R2",
+            "ORD-16": "R3"
+          }
+        },
+        "bt_fc": {
+          "valid": true,
+          "steps": 8,
+          "nodes_visited": 8,
+          "time_ms": 2.201,
+          "assignments": {
+            "ORD-13": "R1",
+            "ORD-18": "R2",
+            "ORD-15": "R3",
+            "ORD-17": "R2",
+            "ORD-16": "R1",
+            "ORD-12": "R3",
+            "ORD-14": "R2",
+            "ORD-11": "R1"
+          }
+        },
+        "min_conflicts": {
+          "valid": true,
+          "steps": 6,
+          "nodes_visited": 15,
+          "time_ms": 1.842,
+          "assignments": {
+            "ORD-11": "R3",
+            "ORD-12": "R2",
+            "ORD-13": "R2",
+            "ORD-14": "R1",
+            "ORD-15": "R3",
+            "ORD-16": "R1",
+            "ORD-17": "R1",
+            "ORD-18": "R2"
+          }
+        }
+      },
+      "local_search": {
+        "hc": {
+          "initial_cost": 30,
+          "optimized_cost": 22,
+          "saved_percent": 26.67,
+          "iterations": 2,
+          "time_ms": 0.418
+        },
+        "beam": {
+          "initial_cost": 30,
+          "optimized_cost": 22,
+          "saved_percent": 26.67,
+          "iterations": 3,
+          "time_ms": 0.469
+        },
+        "sa": {
+          "initial_cost": 30,
+          "optimized_cost": 22,
+          "saved_percent": 26.67,
+          "iterations": 136,
+          "time_ms": 0.778
+        }
+      }
+    },
+    "scenario_3": {
+      "name": "Kịch bản 3: Giờ cao điểm + Chặn đường",
+      "csp": {
+        "ac3": {
+          "valid": true,
+          "steps": 30,
+          "nodes_visited": 6,
+          "time_ms": 4.228,
+          "assignments": {
+            "ORD-23": "R3",
+            "ORD-25": "R2",
+            "ORD-26": "R1",
+            "ORD-21": "R1",
+            "ORD-22": "R3",
+            "ORD-24": "R2"
+          }
+        },
+        "bt_fc": {
+          "valid": true,
+          "steps": 6,
+          "nodes_visited": 6,
+          "time_ms": 2.901,
+          "assignments": {
+            "ORD-23": "R3",
+            "ORD-25": "R2",
+            "ORD-26": "R1",
+            "ORD-21": "R1",
+            "ORD-22": "R2",
+            "ORD-24": "R3"
+          }
+        },
+        "min_conflicts": {
+          "valid": true,
+          "steps": 5,
+          "nodes_visited": 12,
+          "time_ms": 2.067,
+          "assignments": {
+            "ORD-21": "R2",
+            "ORD-22": "R1",
+            "ORD-23": "R1",
+            "ORD-24": "R3",
+            "ORD-25": "R2",
+            "ORD-26": "R3"
+          }
+        }
+      },
+      "local_search": {
+        "hc": {
+          "initial_cost": 44,
+          "optimized_cost": 33,
+          "saved_percent": 25.0,
+          "iterations": 1,
+          "time_ms": 1.699
+        },
+        "beam": {
+          "initial_cost": 44,
+          "optimized_cost": 33,
+          "saved_percent": 25.0,
+          "iterations": 3,
+          "time_ms": 1.585
+        },
+        "sa": {
+          "initial_cost": 44,
+          "optimized_cost": 33,
+          "saved_percent": 25.0,
+          "iterations": 136,
+          "time_ms": 1.852
+        }
+      }
+    }
+  },
+  "adversarial_comparison": [
+    {
+      "algo": "Minimax",
+      "chosen_label": "Đi thẳng",
+      "best_score": 200.0,
+      "nodes_evaluated": 64,
+      "pruned_branches": 0
+    },
+    {
+      "algo": "Alpha-Beta",
+      "chosen_label": "Đi thẳng",
+      "best_score": 200.0,
+      "nodes_evaluated": 28,
+      "pruned_branches": 12
+    },
+    {
+      "algo": "Expectimax",
+      "chosen_label": "Đi thẳng",
+      "best_score": 200.0,
+      "nodes_evaluated": 64,
+      "pruned_branches": 0
+    }
+  ],
+  "complex_env": {
+    "and_or": {
+      "found": true,
+      "nodes_expanded": 10,
+      "contingency_branches": 7,
+      "time_ms": 0.09
+    },
+    "sensorless": {
+      "found": true,
+      "nodes_expanded": 53,
+      "plan_actions": [
+        "UP",
+        "LEFT",
+        "LEFT",
+        "LEFT"
+      ],
+      "final_belief": [
+        [
+          5,
+          4
+        ]
+      ],
+      "time_ms": 0.468
+    },
+    "partially_observable": {
+      "found": true,
+      "nodes_expanded": 9,
+      "belief_states_count": 8,
+      "time_ms": 0.277
+    }
+  }
+}
