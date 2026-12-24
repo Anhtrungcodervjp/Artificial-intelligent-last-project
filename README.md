@@ -1,8 +1,8 @@
 # CampusDeliveryAI - Smart Campus 3D Delivery AI
 
-Hệ thống mô phỏng và điều phối đội robot giao nhận học thuật trong khuôn viên đại học 3D (Đề tài T7 - ARIN230585), cài đặt đúng **18 thuật toán trong Syllabus ARIN230585 (6 nhóm x 3 thuật toán)** để 3 thành viên chia đều **mỗi người 6 thuật toán (1 thuật toán/nhóm)** khi vấn đáp.
+Hệ thống mô phỏng và điều phối đội robot giao nhận học thuật trong khuôn viên đại học 3D (Đề tài T7 - ARIN230585).
 
-## Phân công 18 thuật toán (6 nhóm x 3 thành viên)
+## Phân công 18 thuật toán 
 
 | Nhóm Syllabus | Module `ai_core/` | Thành viên 1 | Thành viên 2 | Thành viên 3 |
 |---|---|---|---|---|
