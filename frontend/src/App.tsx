@@ -1,23 +1,30 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Eye } from 'lucide-react'
 import {
   apiAssignCsp,
   apiBenchmark,
   apiCampusInit,
+  apiComplexDemo,
   apiOptimizeRoute,
   apiPathfind,
   apiStepDynamic
 } from './api/client'
+import { CampusMinimap } from './components/CampusMinimap'
 import { CampusScene3D } from './components/CampusScene3D'
+import { CommandPalette } from './components/CommandPalette'
+import { Complex3DOverlayBar } from './components/Complex3DOverlayBar'
 import { ComplexDemoModal } from './components/ComplexDemoModal'
 import { HeaderBar } from './components/HeaderBar'
 import { LeftControlPanel } from './components/LeftControlPanel'
 import { MinimaxCard } from './components/MinimaxCard'
 import { RightTelemetryPanel } from './components/RightTelemetryPanel'
+import { SelectionInspector } from './components/SelectionInspector'
 import { TransportBar } from './components/TransportBar'
 import {
   BUILDINGS,
   buildGrid,
   getCampusInitLocal,
+  isPassable,
   runAdversarialLocal,
   runBenchmarkLocal,
   SCENARIOS
@@ -26,20 +33,25 @@ import {
   resolveBuildingName,
   type AdversarialAlgo,
   type AdversarialDecision,
+  type AtmosphereMode,
   type BenchmarkEntry,
   type BuildingDef,
   type CameraPreset,
   type CellType,
   type ComplexAlgo,
+  type ComplexOverlayState,
   type CspAlgo,
+  type DockSection,
   type DynamicObstacle,
   type HeuristicMode,
   type LocalSearchAlgo,
   type OrderItem,
   type RealTimeEvent,
+  type RoadToolMode,
   type RobotState,
   type ScenarioData,
   type SearchAlgo,
+  type SelectedEntity,
   type SystemLogItem
 } from './types/campus'
 
@@ -59,6 +71,24 @@ const ALGO_DISPLAY: Record<SearchAlgo, string> = {
   rbfs: 'RBFS'
 }
 
+const ATMOSPHERE_ORDER: AtmosphereMode[] = ['morning', 'sunset', 'night', 'rain']
+
+const ATMOSPHERE_LABEL: Record<AtmosphereMode, string> = {
+  morning: 'Sáng trong',
+  sunset: 'Hoàng hôn',
+  night: 'Đêm sao',
+  rain: 'Mưa nhẹ'
+}
+
+function getBuildingCenter(b: BuildingDef): [number, number] {
+  const fp = b.footprint as unknown
+  const xMin = Array.isArray(fp) ? Number(fp[0]) : Number(b.footprint.x_min)
+  const yMin = Array.isArray(fp) ? Number(fp[1]) : Number(b.footprint.y_min)
+  const xMax = Array.isArray(fp) ? Number(fp[2]) : Number(b.footprint.x_max)
+  const yMax = Array.isArray(fp) ? Number(fp[3]) : Number(b.footprint.y_max)
+  return [(xMin + xMax) / 2, (yMin + yMax) / 2]
+}
+
 export const App: React.FC = () => {
   const initLocal = getCampusInitLocal()
   const [grid, setGrid] = useState<CellType[][]>(initLocal.grid)
@@ -67,6 +97,7 @@ export const App: React.FC = () => {
   const [scenarioId, setScenarioId] = useState<string>('scenario_1')
   const [backendOnline, setBackendOnline] = useState<boolean>(false)
 
+  const [activeDock, setActiveDock] = useState<DockSection | null>(null)
   const [searchAlgo, setSearchAlgo] = useState<SearchAlgo>('astar')
   const [heuristicMode, setHeuristicMode] = useState<HeuristicMode>('manhattan')
   const [localAlgo, setLocalAlgo] = useState<LocalSearchAlgo>('sa')
@@ -77,12 +108,27 @@ export const App: React.FC = () => {
 
   const [showExplored, setShowExplored] = useState<boolean>(true)
   const [showLidar, setShowLidar] = useState<boolean>(true)
-  const [barrierMode, setBarrierMode] = useState<boolean>(false)
-  const [nightMode, setNightMode] = useState<boolean>(false)
-  const [isRunning, setIsRunning] = useState<boolean>(true)
-  const [speed, setSpeed] = useState<1 | 2 | 4>(2)
+  const [showHeatmap, setShowHeatmap] = useState<boolean>(false)
+  const [atmosphere, setAtmosphere] = useState<AtmosphereMode>('morning')
+  const [timeOfDay, setTimeOfDay] = useState<number>(10.5)
+  const [bloomEnabled, setBloomEnabled] = useState<boolean>(true)
+  const [roadTool, setRoadTool] = useState<RoadToolMode>('none')
+  const [autoOrbit, setAutoOrbit] = useState<boolean>(false)
+  const [autoGlassFocus, setAutoGlassFocus] = useState<boolean>(true)
+  const [isInteracting3D, setIsInteracting3D] = useState<boolean>(false)
+  const [selectedRobotId, setSelectedRobotId] = useState<string>('R1')
+  const [selectedEntity, setSelectedEntity] = useState<SelectedEntity>(null)
+  const [focusTargetPos, setFocusTargetPos] = useState<[number, number] | null>(null)
+  const [deliveringRobots, setDeliveringRobots] = useState<Record<string, boolean>>({})
+
+  const [complexOverlay, setComplexOverlay] = useState<ComplexOverlayState | null>(null)
   const [complexModalOpen, setComplexModalOpen] = useState<boolean>(false)
   const [complexMode, setComplexMode] = useState<ComplexAlgo>('and_or')
+
+  const [presentationMode, setPresentationMode] = useState<boolean>(false)
+  const [isRunning, setIsRunning] = useState<boolean>(true)
+  const [speed, setSpeed] = useState<1 | 2 | 4>(2)
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState<boolean>(false)
 
   const [robots, setRobots] = useState<RobotState[]>(SCENARIOS.scenario_1.robots)
   const [orders, setOrders] = useState<OrderItem[]>(SCENARIOS.scenario_1.orders)
@@ -109,8 +155,13 @@ export const App: React.FC = () => {
     { id: 'init-2', time: '00:02', message: 'CSP AC-3 hoàn tất lọc miền và phân công đội robot' }
   ])
 
+  const nightMode = atmosphere === 'rain' || timeOfDay >= 18.3
+
   const pathStepRef = useRef<Record<string, number>>({ R1: 0, R2: 0, R3: 0 })
   const pathDirRef = useRef<Record<string, 1 | -1>>({ R1: 1, R2: 1, R3: 1 })
+  const stuckTicksRef = useRef<Record<string, number>>({ R1: 0, R2: 0, R3: 0 })
+  const replanningRobotsRef = useRef<Set<string>>(new Set())
+  const interactTimerRef = useRef<number | null>(null)
   const simRef = useRef({
     robots,
     obstacles,
@@ -123,9 +174,127 @@ export const App: React.FC = () => {
     simRef.current = { robots, obstacles, dynamicBlocks, grid, orders }
   }, [robots, obstacles, dynamicBlocks, grid, orders])
 
+  useEffect(() => {
+    return () => {
+      if (interactTimerRef.current !== null) {
+        window.clearTimeout(interactTimerRef.current)
+      }
+    }
+  }, [])
+
   const appendLog = useCallback((message: string) => {
     setLogs((prev) => [{ id: `log-${Date.now()}-${Math.random()}`, time: nowTimeLabel(), message }, ...prev].slice(0, 20))
   }, [])
+
+  const handleAtmosphereChange = useCallback(
+    (mode: AtmosphereMode) => {
+      setAtmosphere(mode)
+      if (mode === 'morning') setTimeOfDay(10.5)
+      if (mode === 'sunset') setTimeOfDay(17.5)
+      if (mode === 'night') setTimeOfDay(21.5)
+      appendLog(`Chuyển thời tiết sang: ${ATMOSPHERE_LABEL[mode]}`)
+      if (mode === 'rain') {
+        setEvents((prev) => [
+          {
+            id: `rain-${Date.now()}`,
+            severity: 'warning',
+            title: 'Mặt đường trơn trượt do mưa nhẹ',
+            detail: 'Điều kiện mặt đường ẩm ướt liên kết trực tiếp với bài toán Nhóm 04 (AND-OR Search).',
+            timestamp: nowTimeLabel()
+          },
+          ...prev.slice(0, 1)
+        ])
+      }
+    },
+    [appendLog]
+  )
+
+  const handleTimeOfDayChange = useCallback(
+    (hour: number) => {
+      const clamped = Math.max(6, Math.min(23, hour))
+      setTimeOfDay(clamped)
+      setAtmosphere((prev) => {
+        if (prev === 'rain') return 'rain'
+        if (clamped >= 18.5) return 'night'
+        if (clamped >= 16.5 || clamped < 7.2) return 'sunset'
+        return 'morning'
+      })
+    },
+    []
+  )
+
+  useEffect(() => {
+    if (!complexOverlay || !complexOverlay.autoPlay || complexOverlay.mode !== 'sensorless') {
+      return
+    }
+    const maxStep = Math.max(0, (complexOverlay.data.belief_trace?.length ?? 1) - 1)
+    if (maxStep === 0) return
+    const timer = setInterval(() => {
+      setComplexOverlay((prev) => {
+        if (!prev || prev.mode !== 'sensorless' || !prev.autoPlay) return prev
+        const nextIdx = prev.stepIdx >= maxStep ? 0 : prev.stepIdx + 1
+        return { ...prev, stepIdx: nextIdx }
+      })
+    }, 950)
+    return () => clearInterval(timer)
+  }, [complexOverlay?.autoPlay, complexOverlay?.mode, complexOverlay?.data])
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCommandPaletteOpen((v) => !v)
+        return
+      }
+      if (e.key === 'Escape' && !commandPaletteOpen && !complexModalOpen) {
+        setSelectedEntity(null)
+        return
+      }
+      const tag = (document.activeElement?.tagName ?? '').toUpperCase()
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
+      if (e.key === 'h' || e.key === 'H') {
+        setPresentationMode((v) => !v)
+      } else if (e.key === 'n' || e.key === 'N') {
+        setAtmosphere((prev) => ATMOSPHERE_ORDER[(ATMOSPHERE_ORDER.indexOf(prev) + 1) % ATMOSPHERE_ORDER.length])
+      } else if (e.key === 'o' || e.key === 'O') {
+        setAutoOrbit((v) => !v)
+      } else if (e.code === 'Space') {
+        e.preventDefault()
+        setIsRunning((v) => !v)
+      } else if (e.key === '1') {
+        setCameraPreset('isometric')
+        setCameraSeq((n) => n + 1)
+      } else if (e.key === '2') {
+        setCameraPreset('follow_r1')
+        setCameraSeq((n) => n + 1)
+      } else if (e.key === '3') {
+        setCameraPreset('intersection')
+        setCameraSeq((n) => n + 1)
+      } else if (e.key === '4') {
+        setCameraPreset('top_down')
+        setCameraSeq((n) => n + 1)
+      } else if (e.key === '5') {
+        setCameraPreset('cinema_tour')
+        setCameraSeq((n) => n + 1)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [commandPaletteOpen, complexModalOpen])
+
+  const liveDiffLabel = useMemo(() => {
+    const cur = benchmarks.find((b) => b.algo === searchAlgo)
+    const bfs = benchmarks.find((b) => b.algo === 'bfs')
+    if (!cur) return `${ALGO_DISPLAY[searchAlgo]} Active`
+    if (bfs && bfs.total_cost > 0 && bfs.nodes_expanded > 0 && cur.algo !== 'bfs') {
+      const costDiff = Math.round(((cur.total_cost - bfs.total_cost) / bfs.total_cost) * 100)
+      const nodesDiff = Math.round(((cur.nodes_expanded - bfs.nodes_expanded) / bfs.nodes_expanded) * 100)
+      if (costDiff < 0 && nodesDiff < 0) {
+        return `${ALGO_DISPLAY[searchAlgo]} ${costDiff}% cost`
+      }
+    }
+    return `${ALGO_DISPLAY[searchAlgo]}: ${cur.total_cost}c`
+  }, [benchmarks, searchAlgo])
 
   const recomputeFleetPlans = useCallback(
     async (
@@ -154,23 +323,29 @@ export const App: React.FC = () => {
         activeRobots.map(async (r) => {
           const rOrderIds = cspRes.robot_orders[r.id] ?? []
           const rOrders = activeOrders.filter((o) => rOrderIds.includes(o.id))
-          const primaryGoal: [number, number] =
-            rOrders[0]?.target_pos ??
-            BUILDINGS.find((b) => b.name === resolveBuildingName(r.target_building))?.gate ??
-            [11, 5]
-
-          const pathRes = await apiPathfind(activeGrid, r.pos, primaryGoal, sAlgo, activeBlocks, scId, hMode)
+          let firstOrder = rOrders[0]
           if (rOrders.length > 0) {
             const opt = await apiOptimizeRoute(activeGrid, r, rOrders, lAlgo, activeBlocks, scId)
             totalInitCost += opt.initial_cost
             totalOptCost += opt.optimized_cost
+            const firstOptId = opt.optimized_order[0]
+            if (firstOptId) {
+              firstOrder = rOrders.find((o) => o.id === firstOptId) ?? firstOrder
+            }
           }
+
+          const primaryGoal: [number, number] =
+            firstOrder?.target_pos ??
+            BUILDINGS.find((b) => b.name === resolveBuildingName(r.target_building))?.gate ??
+            [11, 5]
+
+          const pathRes = await apiPathfind(activeGrid, r.pos, primaryGoal, sAlgo, activeBlocks, scId, hMode)
 
           const loadSum = rOrders.reduce((acc, o) => acc + o.weight, 0)
           return {
             ...r,
             current_load: rOrders.length > 0 ? Number(loadSum.toFixed(1)) : r.current_load,
-            target_building: resolveBuildingName(rOrders[0]?.target_building ?? r.target_building),
+            target_building: resolveBuildingName(firstOrder?.target_building ?? r.target_building),
             path: pathRes.path,
             explored_cells: pathRes.explored_cells,
             blocked_segment: activeBlocks.length > 0 && r.id === 'R1' ? pathRes.path.slice(1, 4) : undefined,
@@ -187,6 +362,7 @@ export const App: React.FC = () => {
       setRobots(updatedRobots)
       pathStepRef.current = { R1: 0, R2: 0, R3: 0 }
       pathDirRef.current = { R1: 1, R2: 1, R3: 1 }
+      stuckTicksRef.current = { R1: 0, R2: 0, R3: 0 }
 
       const r1 = updatedRobots[0]
       if (r1) {
@@ -244,9 +420,12 @@ export const App: React.FC = () => {
       setOrders(sc.orders)
       setObstacles(sc.obstacles)
       setDynamicBlocks(sc.dynamic_blocks)
+      setSelectedEntity(null)
+      setDeliveringRobots({})
       setEvents([])
       if (id === 'scenario_3') {
-        setNightMode(true)
+        setAtmosphere('night')
+        setTimeOfDay(21.5)
         setEvents([
           {
             id: 'sc3-blk',
@@ -264,7 +443,8 @@ export const App: React.FC = () => {
           }
         ])
       } else {
-        setNightMode(false)
+        setAtmosphere('morning')
+        setTimeOfDay(10.5)
       }
       appendLog(`Chuyển sang ${sc.name}`)
       await recomputeFleetPlans(
@@ -321,8 +501,10 @@ export const App: React.FC = () => {
     const forbiddenTiles = new Set<string>([
       '9,7', '13,7', '7,3', '19,6', '7,12', '15,12'
     ])
+    const blockedSet = new Set<string>()
     for (const [bx, by] of curBlocks) {
       forbiddenTiles.add(`${bx},${by}`)
+      blockedSet.add(`${bx},${by}`)
     }
     for (const ob of prevObstacles) {
       forbiddenTiles.add(`${ob.pos[0]},${ob.pos[1]}`)
@@ -333,6 +515,14 @@ export const App: React.FC = () => {
     for (const rb of prevRobots) {
       forbiddenTiles.add(`${rb.pos[0]},${rb.pos[1]}`)
     }
+
+    const arrivedRobots: { id: string; target: string }[] = []
+    const detourRequests: {
+      robotId: string
+      from: [number, number]
+      goalPos: [number, number]
+      avoidPos: [number, number]
+    }[] = []
 
     const nextRobots = prevRobots.map((r) => {
       const curKey = `${r.pos[0]},${r.pos[1]}`
@@ -354,17 +544,59 @@ export const App: React.FC = () => {
       const candKey = `${candidatePos[0]},${candidatePos[1]}`
       const shouldWait =
         forbiddenTiles.has(candKey) ||
-        (r.id === 'R1' && advDecision?.chosen_action === 'WAIT')
+        (r.id === 'R1' && advDecision?.chosen_action?.toUpperCase() === 'WAIT')
 
       if (shouldWait) {
+        const advAction = advDecision?.chosen_action?.toLowerCase()
+        if (
+          r.id === 'R1' &&
+          (advAction === 'left' || advAction === 'right') &&
+          advDecision?.next_pos
+        ) {
+          const [ax, ay] = advDecision.next_pos
+          const advKey = `${ax},${ay}`
+          if (isPassable(curGrid, ax, ay, blockedSet) && !forbiddenTiles.has(advKey)) {
+            forbiddenTiles.delete(curKey)
+            forbiddenTiles.add(advKey)
+            stuckTicksRef.current[r.id] = 0
+            detourRequests.push({
+              robotId: r.id,
+              from: [ax, ay],
+              goalPos: dir === 1 ? path[path.length - 1] : path[0],
+              avoidPos: candidatePos
+            })
+            return {
+              ...r,
+              pos: [ax, ay] as [number, number]
+            }
+          }
+        }
+
+        stuckTicksRef.current[r.id] = (stuckTicksRef.current[r.id] ?? 0) + 1
+        if (
+          stuckTicksRef.current[r.id] >= 2 &&
+          !replanningRobotsRef.current.has(r.id)
+        ) {
+          detourRequests.push({
+            robotId: r.id,
+            from: r.pos,
+            goalPos: dir === 1 ? path[path.length - 1] : path[0],
+            avoidPos: candidatePos
+          })
+        }
         forbiddenTiles.add(curKey)
         return r
       }
 
+      stuckTicksRef.current[r.id] = 0
       forbiddenTiles.delete(curKey)
       forbiddenTiles.add(candKey)
       pathDirRef.current[r.id] = dir
       pathStepRef.current[r.id] = nextIdx
+
+      if (dir === 1 && nextIdx === path.length - 1) {
+        arrivedRobots.push({ id: r.id, target: resolveBuildingName(r.target_building) })
+      }
 
       const cell = curGrid[candidatePos[1]]?.[candidatePos[0]]
       const nextBat =
@@ -379,6 +611,55 @@ export const App: React.FC = () => {
       }
     })
 
+    if (detourRequests.length > 0) {
+      for (const req of detourRequests) {
+        replanningRobotsRef.current.add(req.robotId)
+        apiPathfind(
+          curGrid,
+          req.from,
+          req.goalPos,
+          searchAlgo,
+          [...curBlocks, req.avoidPos],
+          scenarioId,
+          heuristicMode
+        )
+          .then((res) => {
+            if (res.found && res.path.length >= 2) {
+              setRobots((prev) =>
+                prev.map((rb) =>
+                  rb.id === req.robotId
+                    ? { ...rb, path: res.path, explored_cells: res.explored_cells }
+                    : rb
+                )
+              )
+              pathStepRef.current[req.robotId] = 0
+              pathDirRef.current[req.robotId] = 1
+              stuckTicksRef.current[req.robotId] = 0
+              appendLog(`Robot ${req.robotId} tự động đổi lộ trình tránh kẹt đường`)
+            }
+          })
+          .finally(() => {
+            replanningRobotsRef.current.delete(req.robotId)
+          })
+      }
+    }
+
+    if (arrivedRobots.length > 0) {
+      setDeliveringRobots((prev) => {
+        const updated = { ...prev }
+        for (const item of arrivedRobots) {
+          updated[item.id] = true
+        }
+        return updated
+      })
+      for (const item of arrivedRobots) {
+        appendLog(`Robot ${item.id} mở khoang giao hàng tại ${item.target}`)
+        setTimeout(() => {
+          setDeliveringRobots((prev) => ({ ...prev, [item.id]: false }))
+        }, 2800)
+      }
+    }
+
     setRobots(nextRobots)
     setObstacles(nextObstacles)
     if (advDecision) {
@@ -387,7 +668,7 @@ export const App: React.FC = () => {
     if (stepEvents.length > 0 && curBlocks.length > 0) {
       setEvents(stepEvents)
     }
-  }, [adversarialAlgo, scenarioId])
+  }, [adversarialAlgo, appendLog, heuristicMode, scenarioId, searchAlgo])
 
   const stepDurationMs = speed === 4 ? 400 : speed === 2 ? 750 : 1250
 
@@ -432,6 +713,168 @@ export const App: React.FC = () => {
       cspAlgo,
       adversarialAlgo
     )
+  }
+
+  const handleRoadCellClick = async (x: number, y: number) => {
+    if (roadTool === 'barrier') {
+      await handleToggleBarrier(x, y)
+      return
+    }
+    if (roadTool === 'crowded') {
+      const nextGrid = grid.map((row) => [...row])
+      const curCell = nextGrid[y]?.[x]
+      if (curCell !== 'ROAD' && curCell !== 'CROWDED') return
+      const nextCell: CellType = curCell === 'CROWDED' ? 'ROAD' : 'CROWDED'
+      nextGrid[y][x] = nextCell
+      setGrid(nextGrid)
+      appendLog(nextCell === 'CROWDED' ? `Vẽ vùng đông người tại (${x}, ${y})` : `Gỡ vùng đông người tại (${x}, ${y})`)
+      await recomputeFleetPlans(
+        nextGrid,
+        robots,
+        orders,
+        dynamicBlocks,
+        obstacles,
+        scenarioId,
+        searchAlgo,
+        localAlgo,
+        cspAlgo,
+        adversarialAlgo
+      )
+      const bm = await apiBenchmark(nextGrid)
+      setBenchmarks(bm)
+      return
+    }
+    if (roadTool === 'pedestrian') {
+      const nextObs: DynamicObstacle = {
+        id: `obs-user-${Date.now()}`,
+        kind: 'pedestrian',
+        name: `Sinh viên #${obstacles.length + 1}`,
+        pos: [x, y],
+        direction: [1, 0]
+      }
+      setObstacles((prev) => [...prev, nextObs])
+      appendLog(`Thả ${nextObs.name} tại (${x}, ${y})`)
+    }
+  }
+
+  const handleSelectBuilding = (building: BuildingDef) => {
+    setSelectedEntity({ kind: 'building', id: building.id })
+    setFocusTargetPos(getBuildingCenter(building))
+    setAutoOrbit(false)
+    setCameraPreset('focus_building')
+    setCameraSeq((n) => n + 1)
+  }
+
+  const handleSelectRobot = (robotId: string) => {
+    setSelectedRobotId(robotId)
+    setSelectedEntity({ kind: 'robot', id: robotId })
+  }
+
+  const handleCreateOrderForBuilding = async (building: BuildingDef) => {
+    const newOrder: OrderItem = {
+      id: `ORD-${String(orders.length + 10).padStart(2, '0')}`,
+      item_name: `Đơn nhanh -> ${building.name}`,
+      target_building: building.name,
+      target_pos: building.gate,
+      target_zone: building.zone,
+      weight: 1.0,
+      deadline: 16,
+      priority: 1
+    }
+    const nextOrders = [...orders, newOrder]
+    setOrders(nextOrders)
+    setCspAlgo('min_conflicts')
+    appendLog(`+ Tạo đơn ${newOrder.id} -> ${building.name} (Min-Conflicts)`)
+    await recomputeFleetPlans(
+      grid,
+      robots,
+      nextOrders,
+      dynamicBlocks,
+      obstacles,
+      scenarioId,
+      searchAlgo,
+      localAlgo,
+      'min_conflicts',
+      adversarialAlgo
+    )
+  }
+
+  const handleSetBuildingAsTarget = async (building: BuildingDef) => {
+    const targetRobot = robots.find((r) => r.id === selectedRobotId) ?? robots[0]
+    if (!targetRobot) return
+    const pathRes = await apiPathfind(
+      grid,
+      targetRobot.pos,
+      building.gate,
+      searchAlgo,
+      dynamicBlocks,
+      scenarioId,
+      heuristicMode
+    )
+    setRobots((prev) =>
+      prev.map((r) =>
+        r.id === targetRobot.id
+          ? {
+              ...r,
+              target_building: building.name,
+              path: pathRes.path,
+              explored_cells: pathRes.explored_cells
+            }
+          : r
+      )
+    )
+    pathStepRef.current[targetRobot.id] = 0
+    pathDirRef.current[targetRobot.id] = 1
+    appendLog(`Đặt đích ${targetRobot.id} -> ${building.name} (${ALGO_DISPLAY[searchAlgo]})`)
+  }
+
+  const handleSendRobotToCharger = async (robotId: string) => {
+    const targetRobot = robots.find((r) => r.id === robotId)
+    if (!targetRobot) return
+    const chargerGate: [number, number] = [15, 3]
+    const pathRes = await apiPathfind(
+      grid,
+      targetRobot.pos,
+      chargerGate,
+      searchAlgo,
+      dynamicBlocks,
+      scenarioId,
+      heuristicMode
+    )
+    setRobots((prev) =>
+      prev.map((r) =>
+        r.id === robotId
+          ? {
+              ...r,
+              target_building: 'Trạm sạc pin',
+              path: pathRes.path,
+              explored_cells: pathRes.explored_cells
+            }
+          : r
+      )
+    )
+    pathStepRef.current[robotId] = 0
+    pathDirRef.current[robotId] = 1
+    appendLog(`Điều hướng ${robotId} về Trạm sạc pin (15, 3)`)
+  }
+
+  const handleActivateComplex3D = async (mode: ComplexAlgo) => {
+    setComplexMode(mode)
+    setSelectedEntity(null)
+    const data = await apiComplexDemo(mode)
+    setComplexOverlay({
+      mode,
+      data,
+      stepIdx: 0,
+      selectedBranchIdx: 0,
+      autoPlay: false
+    })
+    const targetFocus: [number, number] = mode === 'sensorless' ? [6, 4.5] : [11, 4.5]
+    setFocusTargetPos(targetFocus)
+    setAutoOrbit(false)
+    setCameraPreset('focus_building')
+    setCameraSeq((n) => n + 1)
+    appendLog(`Chiếu lớp Hologram 3D: Nhóm 04 (${mode})`)
   }
 
   const handleAddOrder = async () => {
@@ -543,8 +986,11 @@ export const App: React.FC = () => {
     }
   }
 
+  const ledStatusLine = `${ALGO_DISPLAY[searchAlgo]} | CSP ${assignedCount}/${orders.length} | ${localAlgo.toUpperCase()} -${savedPercent}%`
+  const autoDimActive = autoGlassFocus && isInteracting3D && !presentationMode
+
   return (
-    <div className={`app-root ${nightMode ? 'theme-night' : 'theme-day'}`}>
+    <div className={`app-root ${nightMode ? 'theme-night' : 'theme-day'} atmosphere-${atmosphere} ${autoDimActive ? 'auto-glass-dim' : ''}`}>
       <div className="canvas-layer">
         <CampusScene3D
           grid={grid}
@@ -554,39 +1000,142 @@ export const App: React.FC = () => {
           dynamicBlocks={dynamicBlocks}
           showExplored={showExplored}
           showLidar={showLidar}
-          barrierMode={barrierMode}
-          nightMode={nightMode}
+          showHeatmap={showHeatmap}
+          atmosphere={atmosphere}
+          timeOfDay={timeOfDay}
+          ledStatusLine={ledStatusLine}
+          bloomEnabled={bloomEnabled}
+          roadTool={roadTool}
+          autoOrbit={autoOrbit}
+          selectedRobotId={selectedRobotId}
+          selectedEntity={selectedEntity}
+          complexOverlay={complexOverlay}
+          focusTargetPos={focusTargetPos}
+          deliveringRobots={deliveringRobots}
           cameraPreset={cameraPreset}
           cameraSeq={cameraSeq}
           stepDurationMs={stepDurationMs}
           isRunning={isRunning}
-          onUserCameraInteract={() => setCameraPreset('free')}
-          onToggleBarrier={handleToggleBarrier}
+          onUserCameraInteract={() => {
+            if (interactTimerRef.current !== null) {
+              window.clearTimeout(interactTimerRef.current)
+              interactTimerRef.current = null
+            }
+            setIsInteracting3D(true)
+            setCameraPreset('free')
+            setAutoOrbit(false)
+          }}
+          onUserCameraInteractEnd={() => {
+            if (interactTimerRef.current !== null) {
+              window.clearTimeout(interactTimerRef.current)
+            }
+            interactTimerRef.current = window.setTimeout(() => {
+              setIsInteracting3D(false)
+              interactTimerRef.current = null
+            }, 850)
+          }}
+          onRoadCellClick={handleRoadCellClick}
+          onSelectBuilding={handleSelectBuilding}
+          onSelectRobot={handleSelectRobot}
         />
       </div>
 
       <HeaderBar
+        atmosphere={atmosphere}
+        timeOfDay={timeOfDay}
         nightMode={nightMode}
         backendOnline={backendOnline}
         assignedCount={assignedCount}
         totalOrders={orders.length}
         savedPercent={savedPercent}
         localMethod={localAlgo}
-        r1Battery={robots[0]?.battery ?? 84}
+        searchAlgo={searchAlgo}
+        advAlgo={adversarialAlgo}
+        liveDiffLabel={liveDiffLabel}
+        presentationMode={presentationMode}
+        onJumpToDock={(section) => setActiveDock((prev) => (prev === section ? null : section))}
+        onChangeAtmosphere={handleAtmosphereChange}
+        onChangeTimeOfDay={handleTimeOfDayChange}
+        onTogglePresentation={() => setPresentationMode((v) => !v)}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
       />
 
+      <Complex3DOverlayBar
+        overlay={complexOverlay}
+        presentationMode={presentationMode}
+        onSwitchMode={handleActivateComplex3D}
+        onStepChange={(nextStep) =>
+          setComplexOverlay((prev) => (prev ? { ...prev, stepIdx: nextStep, autoPlay: false } : null))
+        }
+        onToggleAutoPlay={() =>
+          setComplexOverlay((prev) => (prev ? { ...prev, autoPlay: !prev.autoPlay } : null))
+        }
+        onSelectBranch={(idx) =>
+          setComplexOverlay((prev) => (prev ? { ...prev, selectedBranchIdx: idx } : null))
+        }
+        onOpenDetailModal={() => {
+          if (complexOverlay) {
+            setComplexMode(complexOverlay.mode)
+            setComplexModalOpen(true)
+          }
+        }}
+        onClose={() => setComplexOverlay(null)}
+      />
+
+      {!complexOverlay && (
+        <SelectionInspector
+          selectedEntity={selectedEntity}
+          buildings={buildings}
+          robots={robots}
+          orders={orders}
+          selectedRobotId={selectedRobotId}
+          nightMode={nightMode}
+          presentationMode={presentationMode}
+          onClose={() => setSelectedEntity(null)}
+          onCreateOrderForBuilding={handleCreateOrderForBuilding}
+          onSetBuildingAsTarget={handleSetBuildingAsTarget}
+          onFollowRobot={(id) => {
+            setSelectedRobotId(id)
+            setCameraPreset('follow_r1')
+            setCameraSeq((n) => n + 1)
+          }}
+          onSendRobotToCharger={handleSendRobotToCharger}
+        />
+      )}
+
+      {presentationMode && (
+        <button
+          type="button"
+          className="glass-panel presentation-exit-pill"
+          onClick={() => setPresentationMode(false)}
+          title="Hiện lại bảng điều khiển (Phím H)"
+        >
+          <Eye size={14} />
+          <span>Hiện bảng điều khiển (H)</span>
+        </button>
+      )}
+
       <LeftControlPanel
+        activeDock={activeDock}
         searchAlgo={searchAlgo}
         heuristicMode={heuristicMode}
         localAlgo={localAlgo}
         cspAlgo={cspAlgo}
         adversarialAlgo={adversarialAlgo}
+        activeComplexMode={complexOverlay?.mode ?? null}
         scenarioId={scenarioId}
         scenarios={scenarios}
         showExplored={showExplored}
         showLidar={showLidar}
-        barrierMode={barrierMode}
-        nightMode={nightMode}
+        showHeatmap={showHeatmap}
+        atmosphere={atmosphere}
+        timeOfDay={timeOfDay}
+        bloomEnabled={bloomEnabled}
+        roadTool={roadTool}
+        autoOrbit={autoOrbit}
+        autoGlassFocus={autoGlassFocus}
+        presentationMode={presentationMode}
+        onChangeActiveDock={setActiveDock}
         onChangeSearch={handleSearchChange}
         onChangeHeuristic={handleHeuristicChange}
         onChangeLocal={handleLocalChange}
@@ -595,29 +1144,60 @@ export const App: React.FC = () => {
         onChangeScenario={applyScenario}
         onToggleExplored={() => setShowExplored((v) => !v)}
         onToggleLidar={() => setShowLidar((v) => !v)}
-        onToggleBarrierMode={() => setBarrierMode((v) => !v)}
-        onToggleNightMode={() => setNightMode((v) => !v)}
-        onOpenComplexMode={(mode) => {
-          setComplexMode(mode)
-          setComplexModalOpen(true)
-        }}
+        onToggleHeatmap={() => setShowHeatmap((v) => !v)}
+        onChangeAtmosphere={handleAtmosphereChange}
+        onChangeTimeOfDay={handleTimeOfDayChange}
+        onToggleBloom={() => setBloomEnabled((v) => !v)}
+        onChangeRoadTool={setRoadTool}
+        onToggleAutoOrbit={() => setAutoOrbit((v) => !v)}
+        onToggleAutoGlassFocus={() => setAutoGlassFocus((v) => !v)}
+        onOpenComplexMode={handleActivateComplex3D}
       />
 
       <RightTelemetryPanel
         robots={robots}
+        selectedRobotId={selectedRobotId}
         benchmarks={benchmarks}
         cspSummary={cspSummary}
         events={events}
         logs={logs}
         nightMode={nightMode}
+        searchAlgo={searchAlgo}
+        presentationMode={presentationMode}
+        onSelectRobot={handleSelectRobot}
       />
 
-      <MinimaxCard decision={adversarialDecision} nightMode={nightMode} />
+      <MinimaxCard
+        decision={adversarialDecision}
+        nightMode={nightMode}
+        presentationMode={presentationMode}
+      />
+
+      <CampusMinimap
+        grid={grid}
+        buildings={buildings}
+        robots={robots}
+        obstacles={obstacles}
+        dynamicBlocks={dynamicBlocks}
+        selectedRobotId={selectedRobotId}
+        complexOverlay={complexOverlay}
+        nightMode={nightMode}
+        presentationMode={presentationMode}
+        onFocusMapPoint={(pt) => {
+          setFocusTargetPos(pt)
+          setAutoOrbit(false)
+          setCameraPreset('focus_building')
+          setCameraSeq((n) => n + 1)
+        }}
+      />
 
       <TransportBar
         isRunning={isRunning}
         speed={speed}
         cameraPreset={cameraPreset}
+        selectedRobotId={selectedRobotId}
+        autoOrbit={autoOrbit}
+        presentationMode={presentationMode}
         onToggleRun={() => setIsRunning((v) => !v)}
         onStepOnce={stepSimulationOnce}
         onCycleSpeed={() => setSpeed((s) => (s === 1 ? 2 : s === 2 ? 4 : 1))}
@@ -627,12 +1207,49 @@ export const App: React.FC = () => {
           setCameraPreset(preset)
           setCameraSeq((n) => n + 1)
         }}
+        onToggleAutoOrbit={() => setAutoOrbit((v) => !v)}
       />
 
       <ComplexDemoModal
         open={complexModalOpen}
         initialMode={complexMode}
+        nightMode={nightMode}
+        grid={grid}
         onClose={() => setComplexModalOpen(false)}
+      />
+
+      <CommandPalette
+        open={commandPaletteOpen}
+        atmosphere={atmosphere}
+        bloomEnabled={bloomEnabled}
+        showHeatmap={showHeatmap}
+        roadTool={roadTool}
+        autoOrbit={autoOrbit}
+        searchAlgo={searchAlgo}
+        localAlgo={localAlgo}
+        cspAlgo={cspAlgo}
+        adversarialAlgo={adversarialAlgo}
+        scenarioId={scenarioId}
+        scenarios={scenarios}
+        cameraPreset={cameraPreset}
+        presentationMode={presentationMode}
+        onClose={() => setCommandPaletteOpen(false)}
+        onSelectSearch={handleSearchChange}
+        onSelectLocal={handleLocalChange}
+        onSelectComplex={handleActivateComplex3D}
+        onSelectCsp={handleCspChange}
+        onSelectAdversarial={handleAdversarialChange}
+        onSelectScenario={applyScenario}
+        onSelectCamera={(preset) => {
+          setCameraPreset(preset)
+          setCameraSeq((n) => n + 1)
+        }}
+        onChangeAtmosphere={handleAtmosphereChange}
+        onToggleBloom={() => setBloomEnabled((v) => !v)}
+        onToggleHeatmap={() => setShowHeatmap((v) => !v)}
+        onChangeRoadTool={setRoadTool}
+        onToggleAutoOrbit={() => setAutoOrbit((v) => !v)}
+        onTogglePresentation={() => setPresentationMode((v) => !v)}
       />
     </div>
   )

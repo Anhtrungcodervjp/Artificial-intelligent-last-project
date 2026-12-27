@@ -6,7 +6,29 @@ export type LocalSearchAlgo = 'hc' | 'beam' | 'sa'
 export type ComplexAlgo = 'and_or' | 'sensorless' | 'partially_observable'
 export type CspAlgo = 'ac3' | 'bt_fc' | 'min_conflicts'
 export type AdversarialAlgo = 'minimax' | 'alphabeta' | 'expectimax'
-export type CameraPreset = 'isometric' | 'follow_r1' | 'intersection' | 'top_down' | 'free'
+export type CameraPreset =
+  | 'isometric'
+  | 'follow_r1'
+  | 'cinema_tour'
+  | 'intersection'
+  | 'top_down'
+  | 'focus_building'
+  | 'free'
+export type AtmosphereMode = 'morning' | 'sunset' | 'night' | 'rain'
+export type RoadToolMode = 'none' | 'barrier' | 'crowded' | 'pedestrian'
+export type DockSection = '01' | '02' | '03' | '04' | '05' | '06' | 'settings'
+export type SelectedEntity =
+  | { kind: 'building'; id: string }
+  | { kind: 'robot'; id: string }
+  | null
+
+export interface ComplexOverlayState {
+  mode: ComplexAlgo
+  data: ComplexDemoResponse
+  stepIdx: number
+  selectedBranchIdx: number
+  autoPlay: boolean
+}
 
 export const BUILDING_NAME_MAP: Record<string, string> = {
   HUB: 'Hub nhận hàng',
