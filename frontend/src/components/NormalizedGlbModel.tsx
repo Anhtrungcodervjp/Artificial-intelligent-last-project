@@ -1,6 +1,7 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+import { createWindowEmissiveMap } from './ProceduralTextures'
 
 interface NormalizedGlbModelProps {
   url: string
@@ -10,6 +11,8 @@ interface NormalizedGlbModelProps {
   targetHeight?: number
   targetDepth?: number
   uniformScale?: number
+  windowGlowIntensity?: number
+  windowGlowColor?: string
 }
 
 export const NormalizedGlbModel: React.FC<NormalizedGlbModelProps> = ({
@@ -19,17 +22,53 @@ export const NormalizedGlbModel: React.FC<NormalizedGlbModelProps> = ({
   targetWidth,
   targetHeight,
   targetDepth,
-  uniformScale
+  uniformScale,
+  windowGlowIntensity,
+  windowGlowColor = '#FDE68A'
 }) => {
   const { scene } = useGLTF(url)
+  const trackWindowGlow = windowGlowIntensity !== undefined
 
-  const { wrapper, scaleVec } = useMemo(() => {
+  const { wrapper, scaleVec, windowMaterials } = useMemo(() => {
     const cloned = scene.clone(true)
+    const clonedMats: THREE.MeshStandardMaterial[] = []
+
     cloned.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh
         mesh.castShadow = true
         mesh.receiveShadow = true
+        if (trackWindowGlow && mesh.material) {
+          if (Array.isArray(mesh.material)) {
+            mesh.material = mesh.material.map((m) => {
+              const clonedMat = m.clone()
+              if (clonedMat instanceof THREE.MeshStandardMaterial) {
+                if (clonedMat.map) {
+                  const mask = createWindowEmissiveMap(clonedMat.map)
+                  if (mask) {
+                    clonedMat.emissiveMap = mask
+                    clonedMat.needsUpdate = true
+                  }
+                }
+                clonedMats.push(clonedMat)
+              }
+              return clonedMat
+            })
+          } else {
+            const clonedMat = mesh.material.clone()
+            if (clonedMat instanceof THREE.MeshStandardMaterial) {
+              if (clonedMat.map) {
+                const mask = createWindowEmissiveMap(clonedMat.map)
+                if (mask) {
+                  clonedMat.emissiveMap = mask
+                  clonedMat.needsUpdate = true
+                }
+              }
+              clonedMats.push(clonedMat)
+            }
+            mesh.material = clonedMat
+          }
+        }
       }
     })
 
@@ -54,8 +93,25 @@ export const NormalizedGlbModel: React.FC<NormalizedGlbModelProps> = ({
       finalScale = [sy, sy, sy]
     }
 
-    return { wrapper: cloned, scaleVec: finalScale }
-  }, [scene, targetWidth, targetHeight, targetDepth, uniformScale])
+    return { wrapper: cloned, scaleVec: finalScale, windowMaterials: clonedMats }
+  }, [scene, targetWidth, targetHeight, targetDepth, uniformScale, trackWindowGlow])
+
+  useEffect(() => {
+    return () => {
+      for (const mat of windowMaterials) {
+        mat.dispose()
+      }
+    }
+  }, [windowMaterials])
+
+  useEffect(() => {
+    for (const mat of windowMaterials) {
+      if (mat.emissiveMap) {
+        mat.emissive.set(windowGlowColor)
+        mat.emissiveIntensity = windowGlowIntensity ?? 0
+      }
+    }
+  }, [windowMaterials, windowGlowIntensity, windowGlowColor])
 
   return (
     <group position={position} rotation={rotation} scale={scaleVec}>
