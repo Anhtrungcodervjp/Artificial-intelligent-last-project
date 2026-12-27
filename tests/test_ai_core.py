@@ -303,6 +303,24 @@ class TestAICore(unittest.TestCase):
                     cur_b = cur_positions[oid_b]
                     self.assertFalse(cur_a == prev_b and cur_b == prev_a)
 
+    def test_step_dynamic_obstacles_yields_when_robot_blocks(self):
+        obstacles = [
+            {
+                "id": "OBS-YIELD",
+                "kind": "pedestrian",
+                "name": "Sinh viên tránh xe",
+                "pos": [8, 5],
+                "direction": [1, 0],
+            }
+        ]
+        robot_positions = [[9, 5]]
+        updated = step_dynamic_obstacles(self.campus_map, obstacles, robot_positions, [])
+        self.assertEqual(len(updated), 1)
+        new_pos = tuple(updated[0]["pos"])
+        self.assertNotEqual(new_pos, (8, 5))
+        self.assertNotEqual(new_pos, (9, 5))
+        self.assertTrue(self.campus_map.is_passable(new_pos[0], new_pos[1]))
+
 
 if __name__ == "__main__":
     unittest.main()

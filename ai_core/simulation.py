@@ -239,10 +239,9 @@ def step_dynamic_obstacles(campus_map, obstacles, robot_positions, actual_blocks
         intended = (nx, ny)
         new_pos = item["pos"]
         new_dir = (dx, dy)
-        if _is_passable(campus_map, nx, ny, blocked_set):
-            if intended not in occupied:
-                new_pos = intended
-                occupied.add(new_pos)
+        if _is_passable(campus_map, nx, ny, blocked_set) and intended not in occupied:
+            new_pos = intended
+            occupied.add(new_pos)
         else:
             turn_dirs = [(-dy, dx), (dy, -dx), (-dx, -dy)]
             for tdx, tdy in turn_dirs:

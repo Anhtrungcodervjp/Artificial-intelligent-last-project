@@ -194,7 +194,7 @@ export const SCENARIOS: Record<string, ScenarioData> = {
     robots: [
       {
         id: 'R1',
-        name: 'Robot R1',
+        name: 'Robot Alpha',
         color: '#22C55E',
         pos: [11, 3],
         battery: 84,
@@ -206,7 +206,7 @@ export const SCENARIOS: Record<string, ScenarioData> = {
       },
       {
         id: 'R2',
-        name: 'Robot R2',
+        name: 'Robot Beta',
         color: '#38BDF8',
         pos: [15, 3],
         battery: 68,
@@ -218,7 +218,7 @@ export const SCENARIOS: Record<string, ScenarioData> = {
       },
       {
         id: 'R3',
-        name: 'Robot R3',
+        name: 'Robot Gamma',
         color: '#F59E0B',
         pos: [5, 8],
         battery: 52,
@@ -304,7 +304,7 @@ export const SCENARIOS: Record<string, ScenarioData> = {
     robots: [
       {
         id: 'R1',
-        name: 'Robot R1',
+        name: 'Robot Alpha',
         color: '#22C55E',
         pos: [11, 3],
         battery: 78,
@@ -316,7 +316,7 @@ export const SCENARIOS: Record<string, ScenarioData> = {
       },
       {
         id: 'R2',
-        name: 'Robot R2',
+        name: 'Robot Beta',
         color: '#38BDF8',
         pos: [18, 4],
         battery: 42,
@@ -328,7 +328,7 @@ export const SCENARIOS: Record<string, ScenarioData> = {
       },
       {
         id: 'R3',
-        name: 'Robot R3',
+        name: 'Robot Gamma',
         color: '#F59E0B',
         pos: [11, 10],
         battery: 24,
@@ -362,7 +362,7 @@ export const SCENARIOS: Record<string, ScenarioData> = {
     robots: [
       {
         id: 'R1',
-        name: 'Robot R1',
+        name: 'Robot Alpha',
         color: '#22C55E',
         pos: [16, 8],
         battery: 42,
@@ -374,7 +374,7 @@ export const SCENARIOS: Record<string, ScenarioData> = {
       },
       {
         id: 'R2',
-        name: 'Robot R2',
+        name: 'Robot Beta',
         color: '#38BDF8',
         pos: [7, 4],
         battery: 64,
@@ -386,7 +386,7 @@ export const SCENARIOS: Record<string, ScenarioData> = {
       },
       {
         id: 'R3',
-        name: 'Robot R3',
+        name: 'Robot Gamma',
         color: '#F59E0B',
         pos: [17, 10],
         battery: 58,
@@ -443,7 +443,7 @@ function cellStepCost(grid: CellType[][], x: number, y: number): number {
   return 1
 }
 
-function isPassable(
+export function isPassable(
   grid: CellType[][],
   x: number,
   y: number,
@@ -926,21 +926,19 @@ export function runStepDynamicLocal(
   const nextPosMap = new Map<string, DynamicObstacle>()
 
   for (const obs of sortedObs) {
-    const curK = keyOf(obs.pos)
     const nx = obs.pos[0] + obs.direction[0]
     const ny = obs.pos[1] + obs.direction[1]
     const nk = `${nx},${ny}`
     const passable = isPassable(grid, nx, ny, allBlockedSet)
 
     if (passable && !occupied.has(nk)) {
-      occupied.delete(curK)
       occupied.add(nk)
       nextPosMap.set(obs.id, { ...obs, pos: [nx, ny] as [number, number] })
-    } else if (!passable) {
+    } else {
       const altDirs: [number, number][] = [
-        [-obs.direction[0], -obs.direction[1]],
         [obs.direction[1], -obs.direction[0]],
-        [-obs.direction[1], obs.direction[0]]
+        [-obs.direction[1], obs.direction[0]],
+        [-obs.direction[0], -obs.direction[1]]
       ]
       let moved = false
       for (const [adx, ady] of altDirs) {
@@ -948,7 +946,6 @@ export function runStepDynamicLocal(
         const ay = obs.pos[1] + ady
         const ak = `${ax},${ay}`
         if (isPassable(grid, ax, ay, allBlockedSet) && !occupied.has(ak)) {
-          occupied.delete(curK)
           occupied.add(ak)
           nextPosMap.set(obs.id, {
             ...obs,
@@ -965,8 +962,6 @@ export function runStepDynamicLocal(
           direction: [-obs.direction[0], -obs.direction[1]] as [number, number]
         })
       }
-    } else {
-      nextPosMap.set(obs.id, obs)
     }
   }
 
