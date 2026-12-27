@@ -31,9 +31,9 @@ import type {
   StepDynamicResponse
 } from '../types/campus'
 
-const API_BASE = 'http://127.0.0.1:8000/api'
+const API_BASE = ((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_API_BASE) || '/api'
 
-async function fetchJsonWithTimeout<T>(url: string, options?: RequestInit, timeoutMs = 1500): Promise<T> {
+async function fetchJsonWithTimeout<T>(url: string, options?: RequestInit, timeoutMs = 4500): Promise<T> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {

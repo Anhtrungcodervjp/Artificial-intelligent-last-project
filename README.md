@@ -1,3 +1,10 @@
+---
+title: Smart Campus 3D Delivery AI
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # CampusDeliveryAI - Smart Campus 3D Delivery AI
 
 Hệ thống mô phỏng và điều phối đội robot giao nhận học thuật trong khuôn viên đại học 3D (Đề tài T7 - ARIN230585).
