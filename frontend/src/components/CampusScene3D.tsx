@@ -277,15 +277,20 @@ function buildBuildingBox3(building: BuildingDef): THREE.Box3 {
   )
 }
 
+const _segDir = new THREE.Vector3()
+const _segRay = new THREE.Ray()
+const _segHit = new THREE.Vector3()
+const _bldgTarget = new THREE.Vector3()
+const _bldgCenter = new THREE.Vector3()
+
 function segmentIntersectsBox3(a: THREE.Vector3, b: THREE.Vector3, box: THREE.Box3): boolean {
-  const dir = new THREE.Vector3().subVectors(b, a)
-  const len = dir.length()
+  _segDir.subVectors(b, a)
+  const len = _segDir.length()
   if (len < 0.001) return false
-  dir.divideScalar(len)
-  const ray = new THREE.Ray(a, dir)
-  const hit = new THREE.Vector3()
-  if (!ray.intersectBox(box, hit)) return false
-  return a.distanceTo(hit) <= len
+  _segDir.divideScalar(len)
+  _segRay.set(a, _segDir)
+  if (!_segRay.intersectBox(box, _segHit)) return false
+  return a.distanceTo(_segHit) <= len
 }
 
 const CHASE_OFFSETS: [number, number, number][] = [
@@ -907,6 +912,95 @@ function CampusGroundAndRoads({
   const laneColor = nightMode ? '#CBD5E1' : '#F8FAFC'
   const brushColor =
     roadTool === 'crowded' ? '#EC4899' : roadTool === 'pedestrian' ? '#38BDF8' : '#F59E0B'
+  const sidewalkRoughness = isRain ? 0.38 : 0.82
+  const sidewalkMetalness = isRain ? 0.14 : 0.02
+
+  const sidewalkRef = useRef<THREE.InstancedMesh>(null)
+  const cornerRef = useRef<THREE.InstancedMesh>(null)
+  const asphaltRef = useRef<THREE.InstancedMesh>(null)
+  const laneVRef = useRef<THREE.InstancedMesh>(null)
+  const laneHRef = useRef<THREE.InstancedMesh>(null)
+  const zebraEWRef = useRef<THREE.InstancedMesh>(null)
+  const zebraNSRef = useRef<THREE.InstancedMesh>(null)
+  const gateRef = useRef<THREE.InstancedMesh>(null)
+
+  const batched = useMemo(() => {
+    const corners: [number, number][] = []
+    const laneV: [number, number][] = []
+    const laneH: [number, number][] = []
+    const zebraEW: [number, number][] = []
+    const zebraNS: [number, number][] = []
+    const gates: [number, number][] = []
+
+    for (const { x, y, type, n, s, w, e, neighborCount, isGate } of roadCells) {
+      if (!n && !w) corners.push([x - 0.5, y - 0.5])
+      if (!n && !e) corners.push([x + 0.5, y - 0.5])
+      if (!s && !w) corners.push([x - 0.5, y + 0.5])
+      if (!s && !e) corners.push([x + 0.5, y + 0.5])
+
+      const isStraightVertical = neighborCount <= 2 && (n || s) && !(w || e)
+      const isStraightHorizontal = neighborCount <= 2 && (w || e) && !(n || s)
+      if (type !== 'CROWDED' && isStraightVertical) {
+        laneV.push([x, y - 0.24], [x, y + 0.24])
+      }
+      if (type !== 'CROWDED' && isStraightHorizontal) {
+        laneH.push([x - 0.24, y], [x + 0.24, y])
+      }
+      if (type === 'CROWDED') {
+        const crosswalkEW = w || e
+        for (const offset of [-0.32, -0.16, 0, 0.16, 0.32]) {
+          if (crosswalkEW) zebraEW.push([x, y + offset])
+          else zebraNS.push([x + offset, y])
+        }
+      }
+      if (isGate) {
+        gates.push([x, y])
+      }
+    }
+
+    return { corners, laneV, laneH, zebraEW, zebraNS, gates }
+  }, [roadCells])
+
+  useEffect(() => {
+    const dummy = new THREE.Object3D()
+    const applyCoords = (
+      mesh: THREE.InstancedMesh | null,
+      coords: [number, number][],
+      yPos: number
+    ) => {
+      if (!mesh) return
+      coords.forEach(([px, pz], idx) => {
+        dummy.position.set(px, yPos, pz)
+        dummy.updateMatrix()
+        mesh.setMatrixAt(idx, dummy.matrix)
+      })
+      mesh.instanceMatrix.needsUpdate = true
+    }
+
+    if (sidewalkRef.current) {
+      roadCells.forEach((cell, idx) => {
+        dummy.position.set(cell.x, 0.011, cell.y)
+        dummy.updateMatrix()
+        sidewalkRef.current!.setMatrixAt(idx, dummy.matrix)
+      })
+      sidewalkRef.current.instanceMatrix.needsUpdate = true
+    }
+    if (asphaltRef.current) {
+      roadCells.forEach((cell, idx) => {
+        dummy.position.set(cell.x, 0.014, cell.y)
+        dummy.updateMatrix()
+        asphaltRef.current!.setMatrixAt(idx, dummy.matrix)
+      })
+      asphaltRef.current.instanceMatrix.needsUpdate = true
+    }
+
+    applyCoords(cornerRef.current, batched.corners, 0.011)
+    applyCoords(laneVRef.current, batched.laneV, 0.029)
+    applyCoords(laneHRef.current, batched.laneH, 0.029)
+    applyCoords(zebraEWRef.current, batched.zebraEW, 0.0295)
+    applyCoords(zebraNSRef.current, batched.zebraNS, 0.0295)
+    applyCoords(gateRef.current, batched.gates, 0.029)
+  }, [roadCells, batched])
 
   return (
     <group>
@@ -920,7 +1014,7 @@ function CampusGroundAndRoads({
         <meshStandardMaterial color={nightMode ? '#1E293B' : '#E2E8F0'} roughness={0.75} />
       </mesh>
 
-      <mesh position={[width / 2 - 0.5, -0.52, height / 2 - 0.5]} receiveShadow>
+      <mesh position={[width / 2 - 0.5, -0.52, height / 2 - 0.5]}>
         <boxGeometry args={[width + 2.2, 0.22, height + 2.2]} />
         <meshStandardMaterial color={nightMode ? '#090F1B' : '#94A3B8'} roughness={0.88} />
       </mesh>
@@ -932,100 +1026,108 @@ function CampusGroundAndRoads({
         </mesh>
       ))}
 
-      {roadCells.map(({ x, y, type, n, s, w, e, neighborCount, isGate }) => {
+      {roadCells.length > 0 && (
+        <instancedMesh
+          key={`sw-${roadCells.length}`}
+          ref={sidewalkRef}
+          args={[undefined, undefined, roadCells.length]}
+          receiveShadow
+        >
+          <boxGeometry args={[1.18, 0.022, 1.18]} />
+          <meshStandardMaterial map={sidewalkTex} roughness={sidewalkRoughness} metalness={sidewalkMetalness} />
+        </instancedMesh>
+      )}
+
+      {batched.corners.length > 0 && (
+        <instancedMesh
+          key={`crn-${batched.corners.length}`}
+          ref={cornerRef}
+          args={[undefined, undefined, batched.corners.length]}
+          receiveShadow
+        >
+          <cylinderGeometry args={[0.09, 0.09, 0.022, 12]} />
+          <meshStandardMaterial map={sidewalkTex} roughness={sidewalkRoughness} metalness={sidewalkMetalness} />
+        </instancedMesh>
+      )}
+
+      {roadCells.length > 0 && (
+        <instancedMesh
+          key={`asp-${roadCells.length}`}
+          ref={asphaltRef}
+          args={[undefined, undefined, roadCells.length]}
+          receiveShadow
+        >
+          <boxGeometry args={[1.005, 0.028, 1.005]} />
+          <meshStandardMaterial
+            map={asphaltTex}
+            roughness={isRain ? 0.18 : 0.86}
+            metalness={isRain ? 0.34 : 0.04}
+          />
+        </instancedMesh>
+      )}
+
+      {batched.laneV.length > 0 && (
+        <instancedMesh
+          key={`lv-${batched.laneV.length}`}
+          ref={laneVRef}
+          args={[undefined, undefined, batched.laneV.length]}
+        >
+          <boxGeometry args={[0.042, 0.002, 0.28]} />
+          <meshStandardMaterial color={laneColor} roughness={0.55} />
+        </instancedMesh>
+      )}
+
+      {batched.laneH.length > 0 && (
+        <instancedMesh
+          key={`lh-${batched.laneH.length}`}
+          ref={laneHRef}
+          args={[undefined, undefined, batched.laneH.length]}
+        >
+          <boxGeometry args={[0.28, 0.002, 0.042]} />
+          <meshStandardMaterial color={laneColor} roughness={0.55} />
+        </instancedMesh>
+      )}
+
+      {batched.zebraEW.length > 0 && (
+        <instancedMesh
+          key={`zew-${batched.zebraEW.length}`}
+          ref={zebraEWRef}
+          args={[undefined, undefined, batched.zebraEW.length]}
+        >
+          <boxGeometry args={[0.68, 0.003, 0.075]} />
+          <meshStandardMaterial color={laneColor} roughness={0.5} />
+        </instancedMesh>
+      )}
+
+      {batched.zebraNS.length > 0 && (
+        <instancedMesh
+          key={`zns-${batched.zebraNS.length}`}
+          ref={zebraNSRef}
+          args={[undefined, undefined, batched.zebraNS.length]}
+        >
+          <boxGeometry args={[0.075, 0.003, 0.68]} />
+          <meshStandardMaterial color={laneColor} roughness={0.5} />
+        </instancedMesh>
+      )}
+
+      {batched.gates.length > 0 && (
+        <instancedMesh
+          key={`gate-${batched.gates.length}`}
+          ref={gateRef}
+          args={[undefined, undefined, batched.gates.length]}
+          receiveShadow
+        >
+          <boxGeometry args={[0.92, 0.006, 0.92]} />
+          <meshStandardMaterial map={courtyardTex} roughness={isRain ? 0.42 : 0.8} />
+        </instancedMesh>
+      )}
+
+      {roadCells.map(({ x, y, type }) => {
         const isHovered = hovered && hovered[0] === x && hovered[1] === y
-        const isStraightVertical = neighborCount <= 2 && (n || s) && !(w || e)
-        const isStraightHorizontal = neighborCount <= 2 && (w || e) && !(n || s)
-        const crosswalkEW = w || e
-        const sidewalkRoughness = isRain ? 0.38 : 0.82
-        const sidewalkMetalness = isRain ? 0.14 : 0.02
+        if (type !== 'CHARGER' && roadTool === 'none') return null
 
         return (
-          <group key={`road-${x}-${y}`}>
-            <mesh position={[x, 0.011, y]} receiveShadow>
-              <boxGeometry args={[1.18, 0.022, 1.18]} />
-              <meshStandardMaterial map={sidewalkTex} roughness={sidewalkRoughness} metalness={sidewalkMetalness} />
-            </mesh>
-
-            {!n && !w && (
-              <mesh position={[x - 0.5, 0.011, y - 0.5]} receiveShadow>
-                <cylinderGeometry args={[0.09, 0.09, 0.022, 12]} />
-                <meshStandardMaterial map={sidewalkTex} roughness={sidewalkRoughness} metalness={sidewalkMetalness} />
-              </mesh>
-            )}
-            {!n && !e && (
-              <mesh position={[x + 0.5, 0.011, y - 0.5]} receiveShadow>
-                <cylinderGeometry args={[0.09, 0.09, 0.022, 12]} />
-                <meshStandardMaterial map={sidewalkTex} roughness={sidewalkRoughness} metalness={sidewalkMetalness} />
-              </mesh>
-            )}
-            {!s && !w && (
-              <mesh position={[x - 0.5, 0.011, y + 0.5]} receiveShadow>
-                <cylinderGeometry args={[0.09, 0.09, 0.022, 12]} />
-                <meshStandardMaterial map={sidewalkTex} roughness={sidewalkRoughness} metalness={sidewalkMetalness} />
-              </mesh>
-            )}
-            {!s && !e && (
-              <mesh position={[x + 0.5, 0.011, y + 0.5]} receiveShadow>
-                <cylinderGeometry args={[0.09, 0.09, 0.022, 12]} />
-                <meshStandardMaterial map={sidewalkTex} roughness={sidewalkRoughness} metalness={sidewalkMetalness} />
-              </mesh>
-            )}
-
-            <mesh position={[x, 0.014, y]} receiveShadow>
-              <boxGeometry args={[1.005, 0.028, 1.005]} />
-              <meshStandardMaterial
-                map={asphaltTex}
-                roughness={isRain ? 0.18 : 0.86}
-                metalness={isRain ? 0.34 : 0.04}
-              />
-            </mesh>
-
-            {type !== 'CROWDED' && isStraightVertical && (
-              <>
-                <mesh position={[x, 0.029, y - 0.24]} receiveShadow>
-                  <boxGeometry args={[0.042, 0.002, 0.28]} />
-                  <meshStandardMaterial color={laneColor} roughness={0.55} />
-                </mesh>
-                <mesh position={[x, 0.029, y + 0.24]} receiveShadow>
-                  <boxGeometry args={[0.042, 0.002, 0.28]} />
-                  <meshStandardMaterial color={laneColor} roughness={0.55} />
-                </mesh>
-              </>
-            )}
-
-            {type !== 'CROWDED' && isStraightHorizontal && (
-              <>
-                <mesh position={[x - 0.24, 0.029, y]} receiveShadow>
-                  <boxGeometry args={[0.28, 0.002, 0.042]} />
-                  <meshStandardMaterial color={laneColor} roughness={0.55} />
-                </mesh>
-                <mesh position={[x + 0.24, 0.029, y]} receiveShadow>
-                  <boxGeometry args={[0.28, 0.002, 0.042]} />
-                  <meshStandardMaterial color={laneColor} roughness={0.55} />
-                </mesh>
-              </>
-            )}
-
-            {type === 'CROWDED' &&
-              [-0.32, -0.16, 0, 0.16, 0.32].map((offset, idx) => (
-                <mesh
-                  key={`zebra-${idx}`}
-                  position={crosswalkEW ? [x, 0.0295, y + offset] : [x + offset, 0.0295, y]}
-                  receiveShadow
-                >
-                  <boxGeometry args={crosswalkEW ? [0.68, 0.003, 0.075] : [0.075, 0.003, 0.68]} />
-                  <meshStandardMaterial color={laneColor} roughness={0.5} />
-                </mesh>
-              ))}
-
-            {isGate && (
-              <mesh position={[x, 0.029, y]} receiveShadow>
-                <boxGeometry args={[0.92, 0.006, 0.92]} />
-                <meshStandardMaterial map={courtyardTex} roughness={isRain ? 0.42 : 0.8} />
-              </mesh>
-            )}
-
+          <group key={`road-fx-${x}-${y}`}>
             {type === 'CHARGER' && (
               <ChargerInductionPad pos={[x, y]} nightMode={nightMode} bloomEnabled={bloomEnabled} />
             )}
@@ -1043,28 +1145,28 @@ function CampusGroundAndRoads({
               </mesh>
             )}
 
-            <mesh
-              position={[x, 0.02, y]}
-              visible={false}
-              onPointerOver={(e) => {
-                if (roadTool === 'none') return
-                e.stopPropagation()
-                setHovered([x, y])
-              }}
-              onPointerOut={() => {
-                if (isHovered) setHovered(null)
-              }}
-              onClick={(e) => {
-                if (roadTool === 'none') return
-                e.stopPropagation()
-                if (type === 'ROAD' || type === 'CROWDED') {
-                  onRoadCellClick(x, y)
-                }
-              }}
-            >
-              <boxGeometry args={[0.98, 0.08, 0.98]} />
-              <meshBasicMaterial />
-            </mesh>
+            {roadTool !== 'none' && (
+              <mesh
+                position={[x, 0.02, y]}
+                visible={false}
+                onPointerOver={(e) => {
+                  e.stopPropagation()
+                  setHovered([x, y])
+                }}
+                onPointerOut={() => {
+                  if (isHovered) setHovered(null)
+                }}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (type === 'ROAD' || type === 'CROWDED') {
+                    onRoadCellClick(x, y)
+                  }
+                }}
+              >
+                <boxGeometry args={[0.98, 0.08, 0.98]} />
+                <meshBasicMaterial />
+              </mesh>
+            )}
           </group>
         )
       })}
@@ -1253,6 +1355,8 @@ function BuildingAssemblyMesh({
   const groupRef = useRef<THREE.Group>(null)
   const labelRef = useRef<HTMLDivElement>(null)
   const opacityRef = useRef(1.0)
+  const appliedOpacityRef = useRef(1.0)
+  const appliedLabelDimRef = useRef(false)
 
   const { xMin, yMin, xMax, yMax } = getFootprintBounds(building)
   const w = Math.max(1.4, xMax - xMin + 0.92)
@@ -1287,33 +1391,39 @@ function BuildingAssemblyMesh({
   useFrame(({ camera }, delta) => {
     if (!groupRef.current) return
     const live = activeRobotLivePosRef.current
-    const targetPt = new THREE.Vector3(live.x, 0.45, live.z)
+    _bldgTarget.set(live.x, 0.45, live.z)
     const distToBuilding = Math.hypot(live.x - cx, live.z - cz)
-    const camToTarget = camera.position.distanceTo(targetPt)
-    const camToCenter = camera.position.distanceTo(new THREE.Vector3(cx, h * 0.5, cz))
+    const camToTarget = camera.position.distanceTo(_bldgTarget)
+    _bldgCenter.set(cx, h * 0.5, cz)
+    const camToCenter = camera.position.distanceTo(_bldgCenter)
     const isOccluding =
       distToBuilding < 5.2 &&
       camToCenter < camToTarget &&
-      segmentIntersectsBox3(camera.position, targetPt, expandedBox)
+      segmentIntersectsBox3(camera.position, _bldgTarget, expandedBox)
 
     const targetOpacity = isOccluding ? 0.22 : 1.0
     opacityRef.current += (targetOpacity - opacityRef.current) * Math.min(1, delta * 10)
-    const op = opacityRef.current
+    const rawOp = opacityRef.current
+    const op = Math.abs(rawOp - targetOpacity) < 0.004 ? targetOpacity : rawOp
 
-    groupRef.current.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) {
-        const mesh = obj as THREE.Mesh
-        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-        for (const m of mats) {
-          if (m && 'opacity' in m && !m.userData?.keepTransparent) {
-            m.opacity = op
-            m.transparent = op < 0.99
-            m.depthWrite = op >= 0.99
+    if (Math.abs(op - appliedOpacityRef.current) > 0.003) {
+      appliedOpacityRef.current = op
+      groupRef.current.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+          for (const m of mats) {
+            if (m && 'opacity' in m && !m.userData?.keepTransparent) {
+              m.opacity = op
+              m.transparent = op < 0.99
+              m.depthWrite = op >= 0.99
+            }
           }
         }
-      }
-    })
-    if (labelRef.current) {
+      })
+    }
+    if (labelRef.current && appliedLabelDimRef.current !== isOccluding) {
+      appliedLabelDimRef.current = isOccluding
       labelRef.current.style.opacity = isOccluding ? '0.25' : '1'
     }
   })
@@ -1452,7 +1562,9 @@ function StreetLampGlb({
       <Suspense fallback={null}>
         <NormalizedGlbModel url={lampUrl} targetHeight={1.28} />
       </Suspense>
-      <pointLight position={[0, 1.15, 0]} color="#FBBF24" intensity={lightsOn ? 2.6 : 0} distance={5.6} decay={2} />
+      {isDouble && (
+        <pointLight position={[0, 1.15, 0]} color="#FBBF24" intensity={lightsOn ? 2.6 : 0} distance={5.6} decay={2} />
+      )}
       {lightsOn && (
         <>
           <mesh position={[0, 1.2, 0]}>
@@ -2643,6 +2755,49 @@ function RobotLightTrail({
   )
 }
 
+function ShadowBakeController({
+  isRunning,
+  timeOfDay,
+  dynamicBlocksCount
+}: {
+  isRunning: boolean
+  timeOfDay: number
+  dynamicBlocksCount: number
+}) {
+  const { gl } = useThree()
+  const elapsedRef = useRef(0)
+
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false
+    gl.shadowMap.needsUpdate = true
+    const t1 = window.setTimeout(() => {
+      gl.shadowMap.needsUpdate = true
+    }, 600)
+    const t2 = window.setTimeout(() => {
+      gl.shadowMap.needsUpdate = true
+    }, 1500)
+    return () => {
+      window.clearTimeout(t1)
+      window.clearTimeout(t2)
+    }
+  }, [gl])
+
+  useEffect(() => {
+    gl.shadowMap.needsUpdate = true
+  }, [gl, timeOfDay, dynamicBlocksCount])
+
+  useFrame((_, delta) => {
+    if (!isRunning) return
+    elapsedRef.current += delta
+    if (elapsedRef.current >= 0.08) {
+      elapsedRef.current = 0
+      gl.shadowMap.needsUpdate = true
+    }
+  })
+
+  return null
+}
+
 export const CampusScene3D: React.FC<CampusScene3DProps> = ({
   grid,
   buildings,
@@ -2754,9 +2909,10 @@ export const CampusScene3D: React.FC<CampusScene3DProps> = ({
     >
       <Canvas
         shadows
-        dpr={[1, 2]}
+        dpr={[1, 1.35]}
         gl={{
           antialias: true,
+          powerPreference: 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: solar.exposure
         }}
@@ -2810,7 +2966,7 @@ export const CampusScene3D: React.FC<CampusScene3DProps> = ({
           intensity={solar.sunIntensity}
           color={solar.sunColor}
           castShadow
-          shadow-mapSize={[2048, 2048]}
+          shadow-mapSize={[1536, 1536]}
           shadow-camera-left={-22}
           shadow-camera-right={24}
           shadow-camera-top={22}
@@ -2831,6 +2987,12 @@ export const CampusScene3D: React.FC<CampusScene3DProps> = ({
         {isRain && <RainEffect />}
 
         <CampusPatrolDrone lightsOn={lightsOn} bloomEnabled={bloomEnabled} />
+
+        <ShadowBakeController
+          isRunning={isRunning}
+          timeOfDay={timeOfDay}
+          dynamicBlocksCount={dynamicBlocks.length}
+        />
 
         <CameraRig
           preset={cameraPreset}
@@ -2900,7 +3062,13 @@ export const CampusScene3D: React.FC<CampusScene3DProps> = ({
             </SwayingTree>
           ))}
           {safeBushes.map((b, idx) => (
-            <NormalizedGlbModel key={`bush-${idx}`} url={b.url} position={[b.pos[0], 0, b.pos[1]]} targetHeight={b.h} />
+            <NormalizedGlbModel
+              key={`bush-${idx}`}
+              url={b.url}
+              position={[b.pos[0], 0, b.pos[1]]}
+              targetHeight={b.h}
+              castShadow={false}
+            />
           ))}
           {safeLandmarks.map((p, idx) =>
             p.isStudent ? (

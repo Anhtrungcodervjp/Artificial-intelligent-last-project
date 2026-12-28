@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { ChevronRight, Clock, CloudRain, Compass, EyeOff, Moon, Search, Sun, Sunset } from 'lucide-react'
 import type { AdversarialAlgo, AtmosphereMode, DockSection, SearchAlgo } from '../types/campus'
 
@@ -69,7 +69,35 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onOpenCommandPalette
 }) => {
   const [sunOpen, setSunOpen] = useState(false)
+  const [fps, setFps] = useState(60)
   const searchDock: DockSection = ['bfs', 'dfs', 'ucs'].includes(searchAlgo) ? '01' : '02'
+
+  useEffect(() => {
+    let rafId = 0
+    let frames = 0
+    let last = performance.now()
+    const tick = (now: number) => {
+      frames += 1
+      const elapsed = now - last
+      if (elapsed >= 600) {
+        setFps(Math.max(1, Math.round((frames * 1000) / elapsed)))
+        frames = 0
+        last = now
+      }
+      rafId = window.requestAnimationFrame(tick)
+    }
+    rafId = window.requestAnimationFrame(tick)
+    return () => {
+      window.cancelAnimationFrame(rafId)
+    }
+  }, [])
+
+  const fpsColor =
+    fps >= 50
+      ? (nightMode ? '#4ADE80' : '#16A34A')
+      : fps >= 30
+        ? (nightMode ? '#FBBF24' : '#D97706')
+        : (nightMode ? '#F87171' : '#DC2626')
 
   return (
     <header className={`glass-panel dynamic-island hud-panel-transition ${presentationMode ? 'hud-hidden-top' : ''}`}>
@@ -137,6 +165,14 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           }}
         />
         <span>{backendOnline ? 'Online' : 'Fallback'}</span>
+      </span>
+
+      <span
+        className="island-chip font-mono"
+        style={{ padding: '3px 8px', fontSize: '10.5px', color: fpsColor }}
+        title="Tốc độ khung hình thực tế"
+      >
+        {`${fps} FPS`}
       </span>
 
       <button

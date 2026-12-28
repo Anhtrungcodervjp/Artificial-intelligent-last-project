@@ -1038,7 +1038,7 @@ export const CampusHorizonBackdrop: React.FC<{
 
   return (
     <group>
-      <mesh position={[11.5, -0.64, 7.2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[11.5, -0.64, 7.2]} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[96, 48]} />
         <meshStandardMaterial color={meadowColor} roughness={0.96} />
       </mesh>
@@ -1052,6 +1052,8 @@ export const CampusHorizonBackdrop: React.FC<{
             rotation={[0, b.rotY, 0]}
             targetHeight={b.targetHeight}
             windowGlowIntensity={lightsOn ? 0.65 : 0}
+            castShadow={false}
+            receiveShadow={false}
           />
         ))}
         {OUTER_PARK_TREES.map((t, idx) => (
@@ -1061,6 +1063,8 @@ export const CampusHorizonBackdrop: React.FC<{
             position={[t.x, -0.64, t.z]}
             rotation={[0, t.rotY, 0]}
             targetHeight={t.targetHeight}
+            castShadow={false}
+            receiveShadow={false}
           />
         ))}
       </Suspense>

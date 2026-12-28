@@ -13,6 +13,8 @@ interface NormalizedGlbModelProps {
   uniformScale?: number
   windowGlowIntensity?: number
   windowGlowColor?: string
+  castShadow?: boolean
+  receiveShadow?: boolean
 }
 
 export const NormalizedGlbModel: React.FC<NormalizedGlbModelProps> = ({
@@ -24,7 +26,9 @@ export const NormalizedGlbModel: React.FC<NormalizedGlbModelProps> = ({
   targetDepth,
   uniformScale,
   windowGlowIntensity,
-  windowGlowColor = '#FDE68A'
+  windowGlowColor = '#FDE68A',
+  castShadow = true,
+  receiveShadow = true
 }) => {
   const { scene } = useGLTF(url)
   const trackWindowGlow = windowGlowIntensity !== undefined
@@ -36,8 +40,8 @@ export const NormalizedGlbModel: React.FC<NormalizedGlbModelProps> = ({
     cloned.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh
-        mesh.castShadow = true
-        mesh.receiveShadow = true
+        mesh.castShadow = castShadow
+        mesh.receiveShadow = receiveShadow
         if (trackWindowGlow && mesh.material) {
           if (Array.isArray(mesh.material)) {
             mesh.material = mesh.material.map((m) => {
@@ -94,7 +98,7 @@ export const NormalizedGlbModel: React.FC<NormalizedGlbModelProps> = ({
     }
 
     return { wrapper: cloned, scaleVec: finalScale, windowMaterials: clonedMats }
-  }, [scene, targetWidth, targetHeight, targetDepth, uniformScale, trackWindowGlow])
+  }, [scene, targetWidth, targetHeight, targetDepth, uniformScale, trackWindowGlow, castShadow, receiveShadow])
 
   useEffect(() => {
     return () => {
