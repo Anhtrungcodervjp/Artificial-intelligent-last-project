@@ -165,9 +165,15 @@ export const App: React.FC = () => {
     Record<
       string,
       {
+        stops: {
+          pos: [number, number]
+          name: string
+          weight: number
+          kind: 'delivery' | 'charger' | 'hub'
+        }[]
+        stopIdx: number
+        fullLoad: number
         homePos: [number, number]
-        targetPos: [number, number]
-        leg: 'to_target' | 'to_home'
       }
     >
   >({})
@@ -329,42 +335,121 @@ export const App: React.FC = () => {
       let totalInitCost = 0
       let totalOptCost = 0
 
+      const stitchTour = async (
+        startPos: [number, number],
+        stops: { pos: [number, number] }[],
+        blocks: [number, number][],
+        sAlg: SearchAlgo,
+        hMd: HeuristicMode
+      ) => {
+        const fullPath: [number, number][] = []
+        const exploredSet = new Set<string>()
+        const explored: [number, number][] = []
+        let cursor: [number, number] = [startPos[0], startPos[1]]
+
+        for (const stop of stops) {
+          if (cursor[0] === stop.pos[0] && cursor[1] === stop.pos[1]) {
+            if (fullPath.length === 0) {
+              fullPath.push([cursor[0], cursor[1]])
+            }
+            continue
+          }
+          const segRes = await apiPathfind(activeGrid, cursor, stop.pos, sAlg, blocks, scId, hMd)
+          if (segRes.path.length > 0) {
+            if (fullPath.length === 0) {
+              fullPath.push(...segRes.path)
+            } else {
+              const first = segRes.path[0]
+              const last = fullPath[fullPath.length - 1]
+              const sliceStart = first[0] === last[0] && first[1] === last[1] ? 1 : 0
+              fullPath.push(...segRes.path.slice(sliceStart))
+            }
+            cursor = segRes.path[segRes.path.length - 1]
+          }
+          for (const ec of segRes.explored_cells) {
+            const k = `${ec[0]},${ec[1]}`
+            if (!exploredSet.has(k)) {
+              exploredSet.add(k)
+              explored.push(ec)
+            }
+          }
+        }
+
+        if (fullPath.length === 0) {
+          fullPath.push([startPos[0], startPos[1]])
+        }
+        return { path: fullPath, explored_cells: explored }
+      }
+
       const updatedRobots = await Promise.all(
         activeRobots.map(async (r) => {
           const rOrderIds = cspRes.robot_orders[r.id] ?? []
           const rOrders = activeOrders.filter((o) => rOrderIds.includes(o.id))
-          let firstOrder = rOrders[0]
+          let orderedList = rOrders
           if (rOrders.length > 0) {
             const opt = await apiOptimizeRoute(activeGrid, r, rOrders, lAlgo, activeBlocks, scId)
             totalInitCost += opt.initial_cost
             totalOptCost += opt.optimized_cost
-            const firstOptId = opt.optimized_order[0]
-            if (firstOptId) {
-              firstOrder = rOrders.find((o) => o.id === firstOptId) ?? firstOrder
+            if (opt.optimized_order.length > 0) {
+              const byId = new Map(rOrders.map((o) => [o.id, o]))
+              const reordered = opt.optimized_order
+                .map((oid) => byId.get(oid))
+                .filter((o): o is OrderItem => Boolean(o))
+              if (reordered.length > 0) {
+                orderedList = reordered
+              }
             }
           }
 
-          const primaryGoal: [number, number] =
-            firstOrder?.target_pos ??
-            BUILDINGS.find((b) => b.name === resolveBuildingName(r.target_building))?.gate ??
-            [11, 5]
+          const fallbackGate: [number, number] =
+            BUILDINGS.find((b) => b.name === resolveBuildingName(r.target_building))?.gate ?? [11, 5]
 
-          const pathRes = await apiPathfind(activeGrid, r.pos, primaryGoal, sAlgo, activeBlocks, scId, hMode)
+          const deliveryStops =
+            orderedList.length > 0
+              ? orderedList.map((o) => ({
+                  pos: [o.target_pos[0], o.target_pos[1]] as [number, number],
+                  name: resolveBuildingName(o.target_building),
+                  weight: o.weight,
+                  kind: 'delivery' as const
+                }))
+              : [
+                  {
+                    pos: fallbackGate,
+                    name: resolveBuildingName(r.target_building),
+                    weight: r.current_load,
+                    kind: 'delivery' as const
+                  }
+                ]
+
+          const homePos: [number, number] = [r.pos[0], r.pos[1]]
+          const stops = [
+            ...deliveryStops,
+            {
+              pos: homePos,
+              name: 'Hub Trung tâm',
+              weight: 0,
+              kind: 'hub' as const
+            }
+          ]
+
+          const tourRes = await stitchTour(homePos, deliveryStops, activeBlocks, sAlgo, hMode)
+          const loadSum = Number(deliveryStops.reduce((acc, s) => acc + s.weight, 0).toFixed(1))
+
           robotMissionRef.current[r.id] = {
-            homePos: [r.pos[0], r.pos[1]],
-            targetPos: [primaryGoal[0], primaryGoal[1]],
-            leg: 'to_target'
+            stops,
+            stopIdx: 0,
+            fullLoad: loadSum,
+            homePos
           }
 
-          const loadSum = rOrders.reduce((acc, o) => acc + o.weight, 0)
           return {
             ...r,
-            current_load: rOrders.length > 0 ? Number(loadSum.toFixed(1)) : r.current_load,
-            target_building: resolveBuildingName(firstOrder?.target_building ?? r.target_building),
-            path: pathRes.path,
-            explored_cells: pathRes.explored_cells,
-            blocked_segment: activeBlocks.length > 0 && r.id === 'R1' ? pathRes.path.slice(1, 4) : undefined,
-            replan_path: activeBlocks.length > 0 && r.id === 'R1' ? pathRes.path : undefined
+            current_load: loadSum > 0 ? loadSum : r.current_load,
+            target_building: deliveryStops[0]?.name ?? resolveBuildingName(r.target_building),
+            path: tourRes.path,
+            explored_cells: tourRes.explored_cells,
+            blocked_segment: activeBlocks.length > 0 && r.id === 'R1' ? tourRes.path.slice(1, 4) : undefined,
+            replan_path: activeBlocks.length > 0 && r.id === 'R1' ? tourRes.path : undefined
           }
         })
       )
@@ -537,6 +622,8 @@ export const App: React.FC = () => {
       from: [number, number]
       goalPos: [number, number]
       avoidCells: [number, number][]
+      targetLabel?: string
+      stitchStops?: [number, number][]
       logOnApply?: string
     }[] = []
 
@@ -547,46 +634,32 @@ export const App: React.FC = () => {
 
       const mission = robotMissionRef.current[r.id]
       const curIdx = pathStepRef.current[r.id] ?? 0
-      let dir = pathDirRef.current[r.id] ?? 1
-      let nextIdx = curIdx + dir
+      const nextIdx = curIdx + 1
 
-      if (nextIdx >= path.length || nextIdx < 0) {
-        if (mission) {
-          mission.leg = mission.leg === 'to_target' ? 'to_home' : 'to_target'
-          const nextLegGoal = mission.leg === 'to_target' ? mission.targetPos : mission.homePos
-          const oppEnd = nextIdx >= path.length ? path[0] : path[path.length - 1]
-          const matchesFullLeg =
-            oppEnd[0] === nextLegGoal[0] && oppEnd[1] === nextLegGoal[1]
-          if (!matchesFullLeg) {
-            if (!replanningRobotsRef.current.has(r.id)) {
-              detourRequests.push({
-                robotId: r.id,
-                from: r.pos,
-                goalPos: nextLegGoal,
-                avoidCells: []
-              })
-            }
-            forbiddenTiles.add(curKey)
-            return r
+      if (nextIdx >= path.length) {
+        if (mission && mission.stops.length > 0) {
+          const nextStop = mission.stops[mission.stopIdx] ?? mission.stops[0]
+          if (!replanningRobotsRef.current.has(r.id)) {
+            const remainingDeliveryStops =
+              mission.stopIdx === 0
+                ? mission.stops.filter((s) => s.kind === 'delivery').map((s) => s.pos)
+                : undefined
+            detourRequests.push({
+              robotId: r.id,
+              from: r.pos,
+              goalPos: nextStop.pos,
+              avoidCells: [],
+              targetLabel: nextStop.name,
+              stitchStops: remainingDeliveryStops
+            })
           }
         }
-        if (nextIdx >= path.length) {
-          dir = -1
-          nextIdx = Math.max(0, path.length - 2)
-        } else {
-          dir = 1
-          nextIdx = Math.min(path.length - 1, 1)
-        }
+        forbiddenTiles.add(curKey)
+        return r
       }
 
-      const activeGoal: [number, number] = mission
-        ? mission.leg === 'to_target'
-          ? mission.targetPos
-          : mission.homePos
-        : dir === 1
-          ? path[path.length - 1]
-          : path[0]
-
+      const currentStop = mission?.stops[mission.stopIdx]
+      const activeGoal: [number, number] = currentStop ? currentStop.pos : path[path.length - 1]
       const candidatePos = path[nextIdx]
       const candKey = `${candidatePos[0]},${candidatePos[1]}`
       const shouldWait =
@@ -679,44 +752,168 @@ export const App: React.FC = () => {
       stuckTicksRef.current[r.id] = 0
       forbiddenTiles.delete(curKey)
       forbiddenTiles.add(candKey)
-      pathDirRef.current[r.id] = dir
+      pathDirRef.current[r.id] = 1
       pathStepRef.current[r.id] = nextIdx
 
-      if (
-        candidatePos[0] === activeGoal[0] &&
-        candidatePos[1] === activeGoal[1] &&
-        (!mission || mission.leg === 'to_target')
-      ) {
-        arrivedRobots.push({ id: r.id, target: resolveBuildingName(r.target_building) })
-      }
-
       const cell = curGrid[candidatePos[1]]?.[candidatePos[0]]
-      const nextBat =
+      let nextBat =
         cell === 'CHARGER'
           ? 100
           : Math.max(12, Number((r.battery - (cell === 'CROWDED' ? 0.6 : 0.25)).toFixed(1)))
+      let nextLoad = r.current_load
+      let nextTargetName = r.target_building
+
+      if (
+        mission &&
+        currentStop &&
+        candidatePos[0] === currentStop.pos[0] &&
+        candidatePos[1] === currentStop.pos[1]
+      ) {
+        if (currentStop.kind === 'delivery') {
+          arrivedRobots.push({ id: r.id, target: currentStop.name })
+          nextLoad = Number(Math.max(0, nextLoad - currentStop.weight).toFixed(1))
+          mission.stopIdx += 1
+
+          const upcoming = mission.stops[mission.stopIdx]
+          if (nextBat <= 28 && upcoming && upcoming.kind !== 'charger') {
+            mission.stops.splice(mission.stopIdx, 0, {
+              pos: [15, 3],
+              name: 'Trạm sạc pin',
+              weight: 0,
+              kind: 'charger'
+            })
+            const chargerStop = mission.stops[mission.stopIdx]
+            nextTargetName = chargerStop.name
+            if (!replanningRobotsRef.current.has(r.id)) {
+              detourRequests.push({
+                robotId: r.id,
+                from: candidatePos,
+                goalPos: chargerStop.pos,
+                avoidCells: [],
+                targetLabel: chargerStop.name,
+                logOnApply: `Robot ${r.id} pin yếu (${nextBat}%), tự động rẽ vào Trạm sạc pin`
+              })
+            }
+          } else if (upcoming) {
+            nextTargetName = upcoming.name
+            if (upcoming.kind === 'hub' && !replanningRobotsRef.current.has(r.id)) {
+              detourRequests.push({
+                robotId: r.id,
+                from: candidatePos,
+                goalPos: upcoming.pos,
+                avoidCells: [],
+                targetLabel: upcoming.name
+              })
+            }
+          }
+        } else if (currentStop.kind === 'charger') {
+          nextBat = 100
+          mission.stops.splice(mission.stopIdx, 1)
+          const upcoming = mission.stops[mission.stopIdx] ?? mission.stops[0]
+          if (upcoming) {
+            nextTargetName = upcoming.name
+            if (!replanningRobotsRef.current.has(r.id)) {
+              detourRequests.push({
+                robotId: r.id,
+                from: candidatePos,
+                goalPos: upcoming.pos,
+                avoidCells: [],
+                targetLabel: upcoming.name,
+                logOnApply: `Robot ${r.id} đã sạc đầy 100% pin, tiếp tục tới ${upcoming.name}`
+              })
+            }
+          }
+        } else if (currentStop.kind === 'hub') {
+          nextLoad = mission.fullLoad
+          mission.stopIdx = 0
+          const firstStop = mission.stops[0]
+          const deliveryGoals = mission.stops
+            .filter((s) => s.kind === 'delivery')
+            .map((s) => s.pos)
+          if (firstStop) {
+            nextTargetName = firstStop.name
+            if (!replanningRobotsRef.current.has(r.id)) {
+              detourRequests.push({
+                robotId: r.id,
+                from: candidatePos,
+                goalPos: firstStop.pos,
+                avoidCells: [],
+                targetLabel: firstStop.name,
+                stitchStops: deliveryGoals,
+                logOnApply: `Robot ${r.id} nhận lượt đơn mới tại Hub, xuất phát tới ${firstStop.name}`
+              })
+            }
+          }
+        }
+      }
 
       return {
         ...r,
         pos: candidatePos,
-        battery: nextBat
+        battery: nextBat,
+        current_load: nextLoad,
+        target_building: nextTargetName
       }
     })
 
     if (detourRequests.length > 0) {
       for (const req of detourRequests) {
         replanningRobotsRef.current.add(req.robotId)
-        apiPathfind(
-          curGrid,
-          req.from,
-          req.goalPos,
-          searchAlgo,
-          [...curBlocks, ...req.avoidCells],
-          scenarioId,
-          heuristicMode
-        )
+        const computePlan = async (): Promise<{ path: [number, number][]; explored_cells: [number, number][] } | null> => {
+          if (req.stitchStops && req.stitchStops.length > 1) {
+            const fullPath: [number, number][] = []
+            const seen = new Set<string>()
+            const explored: [number, number][] = []
+            let cursor: [number, number] = req.from
+            for (const stopPos of req.stitchStops) {
+              const seg = await apiPathfind(
+                curGrid,
+                cursor,
+                stopPos,
+                searchAlgo,
+                [...curBlocks, ...req.avoidCells],
+                scenarioId,
+                heuristicMode
+              )
+              if (!seg.found || seg.path.length === 0) continue
+              if (fullPath.length === 0) {
+                fullPath.push(...seg.path)
+              } else {
+                const first = seg.path[0]
+                const last = fullPath[fullPath.length - 1]
+                const sliceStart = first[0] === last[0] && first[1] === last[1] ? 1 : 0
+                fullPath.push(...seg.path.slice(sliceStart))
+              }
+              cursor = seg.path[seg.path.length - 1]
+              for (const ec of seg.explored_cells) {
+                const k = `${ec[0]},${ec[1]}`
+                if (!seen.has(k)) {
+                  seen.add(k)
+                  explored.push(ec)
+                }
+              }
+            }
+            if (fullPath.length >= 2) {
+              return { path: fullPath, explored_cells: explored }
+            }
+          }
+          const single = await apiPathfind(
+            curGrid,
+            req.from,
+            req.goalPos,
+            searchAlgo,
+            [...curBlocks, ...req.avoidCells],
+            scenarioId,
+            heuristicMode
+          )
+          return single.found && single.path.length >= 2
+            ? { path: single.path, explored_cells: single.explored_cells }
+            : null
+        }
+
+        computePlan()
           .then((res) => {
-            if (res.found && res.path.length >= 2) {
+            if (res) {
               setRobots((prev) => {
                 const curRobot = prev.find((rb) => rb.id === req.robotId)
                 if (!curRobot) return prev
@@ -729,7 +926,12 @@ export const App: React.FC = () => {
                 stuckTicksRef.current[req.robotId] = 0
                 return prev.map((rb) =>
                   rb.id === req.robotId
-                    ? { ...rb, path: res.path, explored_cells: res.explored_cells }
+                    ? {
+                        ...rb,
+                        target_building: req.targetLabel ?? rb.target_building,
+                        path: res.path,
+                        explored_cells: res.explored_cells
+                      }
                     : rb
                 )
               })
@@ -926,10 +1128,26 @@ export const App: React.FC = () => {
     pathStepRef.current[targetRobot.id] = 0
     pathDirRef.current[targetRobot.id] = 1
     stuckTicksRef.current[targetRobot.id] = 0
+    const prevMission = robotMissionRef.current[targetRobot.id]
+    const homePos = prevMission?.homePos ?? [11, 3]
     robotMissionRef.current[targetRobot.id] = {
-      homePos: robotMissionRef.current[targetRobot.id]?.homePos ?? [11, 3],
-      targetPos: [building.gate[0], building.gate[1]],
-      leg: 'to_target'
+      stops: [
+        {
+          pos: [building.gate[0], building.gate[1]],
+          name: building.name,
+          weight: targetRobot.current_load,
+          kind: 'delivery'
+        },
+        {
+          pos: homePos,
+          name: 'Hub Trung tâm',
+          weight: 0,
+          kind: 'hub'
+        }
+      ],
+      stopIdx: 0,
+      fullLoad: prevMission?.fullLoad ?? targetRobot.current_load,
+      homePos
     }
     appendLog(`Đặt đích ${targetRobot.id} -> ${building.name} (${ALGO_DISPLAY[searchAlgo]})`)
   }
@@ -962,10 +1180,26 @@ export const App: React.FC = () => {
     pathStepRef.current[robotId] = 0
     pathDirRef.current[robotId] = 1
     stuckTicksRef.current[robotId] = 0
+    const prevMission = robotMissionRef.current[robotId]
+    const homePos = prevMission?.homePos ?? [11, 3]
     robotMissionRef.current[robotId] = {
-      homePos: robotMissionRef.current[robotId]?.homePos ?? [11, 3],
-      targetPos: [chargerGate[0], chargerGate[1]],
-      leg: 'to_target'
+      stops: [
+        {
+          pos: [chargerGate[0], chargerGate[1]],
+          name: 'Trạm sạc pin',
+          weight: 0,
+          kind: 'charger'
+        },
+        {
+          pos: homePos,
+          name: 'Hub Trung tâm',
+          weight: 0,
+          kind: 'hub'
+        }
+      ],
+      stopIdx: 0,
+      fullLoad: prevMission?.fullLoad ?? targetRobot.current_load,
+      homePos
     }
     appendLog(`Điều hướng ${robotId} về Trạm sạc pin (15, 3)`)
   }
