@@ -161,6 +161,16 @@ export const App: React.FC = () => {
   const pathDirRef = useRef<Record<string, 1 | -1>>({ R1: 1, R2: 1, R3: 1 })
   const stuckTicksRef = useRef<Record<string, number>>({ R1: 0, R2: 0, R3: 0 })
   const replanningRobotsRef = useRef<Set<string>>(new Set())
+  const robotMissionRef = useRef<
+    Record<
+      string,
+      {
+        homePos: [number, number]
+        targetPos: [number, number]
+        leg: 'to_target' | 'to_home'
+      }
+    >
+  >({})
   const interactTimerRef = useRef<number | null>(null)
   const simRef = useRef({
     robots,
@@ -340,6 +350,11 @@ export const App: React.FC = () => {
             [11, 5]
 
           const pathRes = await apiPathfind(activeGrid, r.pos, primaryGoal, sAlgo, activeBlocks, scId, hMode)
+          robotMissionRef.current[r.id] = {
+            homePos: [r.pos[0], r.pos[1]],
+            targetPos: [primaryGoal[0], primaryGoal[1]],
+            leg: 'to_target'
+          }
 
           const loadSum = rOrders.reduce((acc, o) => acc + o.weight, 0)
           return {
@@ -521,7 +536,8 @@ export const App: React.FC = () => {
       robotId: string
       from: [number, number]
       goalPos: [number, number]
-      avoidPos: [number, number]
+      avoidCells: [number, number][]
+      logOnApply?: string
     }[] = []
 
     const nextRobots = prevRobots.map((r) => {
@@ -529,16 +545,47 @@ export const App: React.FC = () => {
       const path = r.path
       if (!path || path.length < 2) return r
 
+      const mission = robotMissionRef.current[r.id]
       const curIdx = pathStepRef.current[r.id] ?? 0
       let dir = pathDirRef.current[r.id] ?? 1
       let nextIdx = curIdx + dir
-      if (nextIdx >= path.length) {
-        dir = -1
-        nextIdx = Math.max(0, path.length - 2)
-      } else if (nextIdx < 0) {
-        dir = 1
-        nextIdx = Math.min(path.length - 1, 1)
+
+      if (nextIdx >= path.length || nextIdx < 0) {
+        if (mission) {
+          mission.leg = mission.leg === 'to_target' ? 'to_home' : 'to_target'
+          const nextLegGoal = mission.leg === 'to_target' ? mission.targetPos : mission.homePos
+          const oppEnd = nextIdx >= path.length ? path[0] : path[path.length - 1]
+          const matchesFullLeg =
+            oppEnd[0] === nextLegGoal[0] && oppEnd[1] === nextLegGoal[1]
+          if (!matchesFullLeg) {
+            if (!replanningRobotsRef.current.has(r.id)) {
+              detourRequests.push({
+                robotId: r.id,
+                from: r.pos,
+                goalPos: nextLegGoal,
+                avoidCells: []
+              })
+            }
+            forbiddenTiles.add(curKey)
+            return r
+          }
+        }
+        if (nextIdx >= path.length) {
+          dir = -1
+          nextIdx = Math.max(0, path.length - 2)
+        } else {
+          dir = 1
+          nextIdx = Math.min(path.length - 1, 1)
+        }
       }
+
+      const activeGoal: [number, number] = mission
+        ? mission.leg === 'to_target'
+          ? mission.targetPos
+          : mission.homePos
+        : dir === 1
+          ? path[path.length - 1]
+          : path[0]
 
       const candidatePos = path[nextIdx]
       const candKey = `${candidatePos[0]},${candidatePos[1]}`
@@ -547,6 +594,13 @@ export const App: React.FC = () => {
         (r.id === 'R1' && advDecision?.chosen_action?.toUpperCase() === 'WAIT')
 
       if (shouldWait) {
+        const otherPositions = prevRobots
+          .filter((other) => other.id !== r.id)
+          .map((other) => other.pos)
+        const avoidCells = [candidatePos, ...otherPositions].filter(
+          (cell) => cell[0] !== activeGoal[0] || cell[1] !== activeGoal[1]
+        )
+
         const advAction = advDecision?.chosen_action?.toLowerCase()
         if (
           r.id === 'R1' &&
@@ -562,8 +616,9 @@ export const App: React.FC = () => {
             detourRequests.push({
               robotId: r.id,
               from: [ax, ay],
-              goalPos: dir === 1 ? path[path.length - 1] : path[0],
-              avoidPos: candidatePos
+              goalPos: activeGoal,
+              avoidCells,
+              logOnApply: `Robot ${r.id} tự động đổi lộ trình tránh kẹt đường`
             })
             return {
               ...r,
@@ -572,16 +627,49 @@ export const App: React.FC = () => {
           }
         }
 
+        const stuckLimit = r.id === 'R3' ? 1 : r.id === 'R2' ? 2 : 3
         stuckTicksRef.current[r.id] = (stuckTicksRef.current[r.id] ?? 0) + 1
         if (
-          stuckTicksRef.current[r.id] >= 2 &&
+          stuckTicksRef.current[r.id] >= stuckLimit &&
           !replanningRobotsRef.current.has(r.id)
         ) {
+          if (r.id !== 'R1' || stuckTicksRef.current[r.id] >= stuckLimit + 1) {
+            const sideOffsets: [number, number][] = [
+              [1, 0],
+              [-1, 0],
+              [0, 1],
+              [0, -1]
+            ]
+            for (const [dx, dy] of sideOffsets) {
+              const sx = r.pos[0] + dx
+              const sy = r.pos[1] + dy
+              if (sx === candidatePos[0] && sy === candidatePos[1]) continue
+              const sKey = `${sx},${sy}`
+              if (isPassable(curGrid, sx, sy, blockedSet) && !forbiddenTiles.has(sKey)) {
+                forbiddenTiles.delete(curKey)
+                forbiddenTiles.add(sKey)
+                stuckTicksRef.current[r.id] = 0
+                detourRequests.push({
+                  robotId: r.id,
+                  from: [sx, sy],
+                  goalPos: activeGoal,
+                  avoidCells,
+                  logOnApply: `Robot ${r.id} chủ động tránh đường và định tuyến lại`
+                })
+                return {
+                  ...r,
+                  pos: [sx, sy] as [number, number]
+                }
+              }
+            }
+          }
+
           detourRequests.push({
             robotId: r.id,
             from: r.pos,
-            goalPos: dir === 1 ? path[path.length - 1] : path[0],
-            avoidPos: candidatePos
+            goalPos: activeGoal,
+            avoidCells,
+            logOnApply: `Robot ${r.id} tự động đổi lộ trình tránh kẹt đường`
           })
         }
         forbiddenTiles.add(curKey)
@@ -594,7 +682,11 @@ export const App: React.FC = () => {
       pathDirRef.current[r.id] = dir
       pathStepRef.current[r.id] = nextIdx
 
-      if (dir === 1 && nextIdx === path.length - 1) {
+      if (
+        candidatePos[0] === activeGoal[0] &&
+        candidatePos[1] === activeGoal[1] &&
+        (!mission || mission.leg === 'to_target')
+      ) {
         arrivedRobots.push({ id: r.id, target: resolveBuildingName(r.target_building) })
       }
 
@@ -619,23 +711,31 @@ export const App: React.FC = () => {
           req.from,
           req.goalPos,
           searchAlgo,
-          [...curBlocks, req.avoidPos],
+          [...curBlocks, ...req.avoidCells],
           scenarioId,
           heuristicMode
         )
           .then((res) => {
             if (res.found && res.path.length >= 2) {
-              setRobots((prev) =>
-                prev.map((rb) =>
+              setRobots((prev) => {
+                const curRobot = prev.find((rb) => rb.id === req.robotId)
+                if (!curRobot) return prev
+                const matchIdx = res.path.findIndex(
+                  (pt) => pt[0] === curRobot.pos[0] && pt[1] === curRobot.pos[1]
+                )
+                if (matchIdx === -1) return prev
+                pathStepRef.current[req.robotId] = matchIdx
+                pathDirRef.current[req.robotId] = 1
+                stuckTicksRef.current[req.robotId] = 0
+                return prev.map((rb) =>
                   rb.id === req.robotId
                     ? { ...rb, path: res.path, explored_cells: res.explored_cells }
                     : rb
                 )
-              )
-              pathStepRef.current[req.robotId] = 0
-              pathDirRef.current[req.robotId] = 1
-              stuckTicksRef.current[req.robotId] = 0
-              appendLog(`Robot ${req.robotId} tự động đổi lộ trình tránh kẹt đường`)
+              })
+              if (req.logOnApply) {
+                appendLog(req.logOnApply)
+              }
             }
           })
           .finally(() => {
@@ -825,6 +925,12 @@ export const App: React.FC = () => {
     )
     pathStepRef.current[targetRobot.id] = 0
     pathDirRef.current[targetRobot.id] = 1
+    stuckTicksRef.current[targetRobot.id] = 0
+    robotMissionRef.current[targetRobot.id] = {
+      homePos: robotMissionRef.current[targetRobot.id]?.homePos ?? [11, 3],
+      targetPos: [building.gate[0], building.gate[1]],
+      leg: 'to_target'
+    }
     appendLog(`Đặt đích ${targetRobot.id} -> ${building.name} (${ALGO_DISPLAY[searchAlgo]})`)
   }
 
@@ -855,6 +961,12 @@ export const App: React.FC = () => {
     )
     pathStepRef.current[robotId] = 0
     pathDirRef.current[robotId] = 1
+    stuckTicksRef.current[robotId] = 0
+    robotMissionRef.current[robotId] = {
+      homePos: robotMissionRef.current[robotId]?.homePos ?? [11, 3],
+      targetPos: [chargerGate[0], chargerGate[1]],
+      leg: 'to_target'
+    }
     appendLog(`Điều hướng ${robotId} về Trạm sạc pin (15, 3)`)
   }
 
